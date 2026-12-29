@@ -15,7 +15,7 @@ internal partial class FolderWindow : Window
 {
     readonly Icons icons;
     readonly Action<Entry> launch;
-    readonly List<(Entry Item, Image Icon, TextBlock Fallback)> images = [];
+    readonly List<(Entry Item, DockGlyph Glyph)> images = [];
     readonly Stack<(FolderListing Listing, int Page)> history = new();
     CancellationTokenSource? cancel;
     Task<FolderListing>? read;
@@ -23,7 +23,10 @@ internal partial class FolderWindow : Window
     Display screen = null!;
     Point anchor;
     int page, maxRows;
-    const int TileHeight = 82;
+    internal DockAppearance Appearance { get; private set; } = DockAppearance.Default;
+    internal bool Preview { get; private set; }
+    internal int? ItemCount => read == null ? listing.Items.Count : null;
+    double FrameHeight => 24 + 36 + 32 + 2 * Appearance.Padding;
     int Capacity => maxRows * Tiles.Columns;
     int Pages => Math.Max(1, (listing.Items.Count + Capacity - 1) / Capacity);
     internal Rect ScreenBounds { get; private set; }
@@ -37,17 +40,49 @@ internal partial class FolderWindow : Window
         Desktop.Prepare(this);
     }
 
-    internal void Present(string path, Display display, Point anchorOnScreen)
+    internal void Present(string path, Display display, Point anchorOnScreen, QuickDock dock)
     {
+        Configure(display, anchorOnScreen, dock, false);
+        LoadDirectory(path);
+        Reveal();
+    }
+
+    internal void ShowPreview(Display display, Point anchorOnScreen, QuickDock dock)
+    {
+        if (Preview && IsVisible && screen == display && anchor == anchorOnScreen &&
+            Appearance == dock.Appearance) return;
+        StopRead();
+        Configure(display, anchorOnScreen, dock, true);
+        page = 0;
+        listing = new("", "文件夹预览", dock.Items.Take(8).Select(x => new FolderItem(x, false)).ToList());
+        RenderPage();
+        Reveal();
+    }
+
+    void Configure(Display display, Point anchorOnScreen, QuickDock dock, bool preview)
+    {
+        Appearance = dock.Appearance;
+        Glass.Configure(Appearance, dock.Skin);
+        Preview = preview;
+        Open.Visibility = preview ? Visibility.Collapsed : Visibility.Visible;
+        bool darkLabels = Appearance.Transparency >= 50;
+        Resources["CaptionBackground"] = darkLabels
+            ? new SolidColorBrush(Color.FromArgb(212, 32, 43, 64)) : Brushes.Transparent;
+        Foreground = darkLabels ? Brushes.White : new SolidColorBrush(Color.FromRgb(23, 44, 70));
         screen = display;
         anchor = anchorOnScreen;
         history.Clear();
         double available = (anchor.X - screen.Work.Left) / screen.Dpi;
-        Tiles.Columns = Math.Clamp((int)((available - 50) / 88), 3, 4);
-        Width = 44 + 88 * Tiles.Columns;
-        maxRows = Math.Clamp((int)((screen.Work.Height / screen.Dpi - 145) / TileHeight), 1, 4);
-        Height = 88 + TileHeight;
-        LoadDirectory(path);
+        double margin = 24 + 2 * Appearance.Padding;
+        Tiles.Columns = Math.Clamp((int)((available - margin) / Appearance.Step), 1, 4);
+        Tiles.Width = Appearance.Step * Tiles.Columns;
+        Width = Math.Max(250, margin + Tiles.Width);
+        maxRows = Math.Clamp((int)((screen.Work.Height / screen.Dpi - FrameHeight) / Appearance.Step), 1, 4);
+        Height = FrameHeight + Appearance.Step;
+    }
+
+    void Reveal()
+    {
         if (!IsVisible) {
             Opacity = 0;
             Show();
@@ -98,8 +133,7 @@ internal partial class FolderWindow : Window
     void RenderPage()
     {
         Heading.Text = listing.Name;
-        Heading.ToolTip = listing.Path;
-        CountText.Text = read == null ? listing.Items.Count.ToString() : "…";
+        Heading.ToolTip = Preview ? null : listing.Path;
         Back.Visibility = history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         FolderSymbol.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Pager.Visibility = Pages > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -107,45 +141,35 @@ internal partial class FolderWindow : Window
         Prev.IsEnabled = page > 0;
         Next.IsEnabled = page + 1 < Pages;
         Status.Text = read != null ? "正在读取…" : listing.Error ?? "这里还没有应用、快捷方式或子文件夹";
-        Status.Visibility = listing.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        MessageBoxArea.Visibility = listing.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var visible = listing.Items.Skip(page * Capacity).Take(Capacity).ToList();
         Tiles.Rows = Math.Clamp((listing.Items.Count + Tiles.Columns - 1) / Tiles.Columns, 1, maxRows);
-        Tiles.Height = TileHeight * Tiles.Rows;
+        Tiles.Height = Appearance.Step * Tiles.Rows;
         // Keep the hit area steady on the last page and while browsing a smaller child folder.
-        Height = Math.Max(Height, 88 + Tiles.Height + (Pages > 1 ? 37 : 0));
+        Height = Math.Max(Height, FrameHeight + Tiles.Height);
         Place();
         Tiles.Children.Clear();
         images.Clear();
         icons.Trim(visible.Select(x => x.Entry).ToList());
         foreach (var item in visible) AddTile(item);
         RefreshImages();
+        Highlight(-1, false);
     }
 
     void AddTile(FolderItem item)
     {
         var entry = item.Entry;
-        var button = new Button { Padding = new Thickness(3), Margin = new Thickness(2),
+        var button = new Button { Template = (ControlTemplate)FindResource("Tile"), Padding = new Thickness(0),
             ToolTip = entry.Name + "\n" + entry.Path, Tag = item };
-        var content = new StackPanel();
-        var slot = new Grid { Width = 40, Height = 40 };
-        var fallback = new TextBlock {
-            Text = item.IsFolder ? "\uE8B7" : "\uECAA", FontFamily = new FontFamily("Segoe MDL2 Assets"),
-            FontSize = 30, Foreground = Brushes.SteelBlue,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-        };
-        var image = new Image { Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        slot.Children.Add(fallback);
-        slot.Children.Add(image);
-        images.Add((entry, image, fallback));
-        content.Children.Add(slot);
-        content.Children.Add(new TextBlock {
-            Text = entry.Name, Margin = new Thickness(0, 5, 0, 0), TextAlignment = TextAlignment.Center,
-            MaxWidth = 74, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12
-        });
-        button.Content = content;
+        int index = images.Count;
+        var glyph = new DockGlyph(entry, Appearance);
+        images.Add((entry, glyph));
+        button.Content = glyph;
+        button.MouseEnter += (_,_) => Highlight(index);
+        button.MouseLeave += (_,_) => Highlight(-1);
         button.Click += (_,_) => {
+            if (Preview) return;
             if (item.IsFolder) {
                 history.Push((listing, page));
                 LoadDirectory(entry.Path);
@@ -156,10 +180,22 @@ internal partial class FolderWindow : Window
 
     void RefreshImages()
     {
-        foreach (var (entry, image, fallback) in images) {
-            if (image.Source != null || icons.Get(entry) is not ImageSource bitmap) continue;
-            image.Source = bitmap;
-            fallback.Visibility = Visibility.Collapsed;
+        foreach (var (entry, glyph) in images) {
+            if (glyph.Source == null && icons.Get(entry) is ImageSource bitmap) glyph.Source = bitmap;
+        }
+    }
+
+    internal void Highlight(int focus, bool animate = true)
+    {
+        if (images.Count != Tiles.Children.Count || focus >= images.Count) return;
+        if (Preview && focus < 0) focus = Math.Min(1, images.Count - 1);
+        Caption.Text = focus >= 0 ? images[focus].Item.Name :
+            ItemCount is int count ? $"{count} 个项目" : "";
+        for (int i = 0; i < images.Count; i++) {
+            Panel.SetZIndex(Tiles.Children[i], i == focus ? 1 : 0);
+            int distance = focus < 0 ? int.MaxValue :
+                Math.Abs(i % Tiles.Columns - focus % Tiles.Columns) + Math.Abs(i / Tiles.Columns - focus / Tiles.Columns);
+            images[i].Glyph.Highlight(DockAppearance.HoverWeight(distance), animate);
         }
     }
 
@@ -185,6 +221,7 @@ internal partial class FolderWindow : Window
     internal void Dismiss()
     {
         StopRead();
+        Preview = false;
         Hide();
         history.Clear();
         listing = new("", "", []);

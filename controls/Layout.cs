@@ -81,6 +81,6 @@ internal sealed class Layout
     internal double Lens(int localIndex, int hover)
     {
         if (hover < First || hover >= First + Count || (hover - First) / Rows != localIndex / Rows) return 0;
-        return Math.Abs(hover - First - localIndex) switch { 0 => 1, 1 => .2, 2 => .05, _ => 0 };
+        return DockAppearance.HoverWeight(hover - First - localIndex);
     }
 }

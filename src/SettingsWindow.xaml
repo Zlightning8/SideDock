@@ -92,7 +92,7 @@
         <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="快捷栏外观" FontWeight="SemiBold" FontSize="21"/>
-                <TextBlock Text="拖动滑块，或移到右侧快捷栏试试悬停效果。" FontSize="13" Foreground="#526680" Margin="0,6,0,0"/>
+                <TextBlock Text="快捷栏和文件夹面板共用以下设置，可在右侧实时预览。" FontSize="13" Foreground="#526680" Margin="0,6,0,0"/>
             </StackPanel>
             <Border VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="12"
                     Background="#DDF5ED" Padding="10,4" Margin="0,2,0,0">

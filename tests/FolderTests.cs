@@ -46,6 +46,8 @@ internal static partial class Program
         var edge = new EdgeWindow(store.Load());
         try {
             var dock = edge.Dock;
+            dock.Appearance = new(36, 9, 1.6, 80);
+            dock.Skin = DesktopHost.ReadSkin();
             edge.Reveal();
             Pump(290);
             edge.Tick(new Point(-9999,-9999));
@@ -79,7 +81,7 @@ internal static partial class Program
                 Track(center);
                 Track(center, 200);
                 Check(!browser.Visible, "popup too soon");
-                Until(center, () => browser.Visible && browser.Panel!.CountText.Text == count.ToString());
+                Until(center, () => browser.Visible && browser.Panel!.ItemCount == count);
                 Pump(180);
             }
             void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -94,13 +96,28 @@ internal static partial class Program
             Track(within, 1000);
             Check(browser.Visible, "popup lost on crossing");
             Pump(180);
+            Check(panel.Appearance == dock.Appearance, "folder inherited settings");
+            Check(panel.Tiles.Width / panel.Tiles.Columns == dock.Appearance.Step &&
+                panel.Tiles.Height / panel.Tiles.Rows == dock.Appearance.Step, "folder spacing");
+            DockGlyph Glyph(int n) => (DockGlyph)((Button)panel.Tiles.Children[n]).Content;
+            Check(Glyph(0).IconWidth == 36, "folder icon size");
+            var initialBounds = panel.ScreenBounds;
+            panel.Highlight(0);
+            Pump(260);
+            Check(Math.Abs(Glyph(0).IconWidth - 57.6) < .01 && Math.Abs(Glyph(1).IconWidth - 40.32) < .01,
+                "folder and neighbour hover");
+            Check(panel.Caption.Text == "系统工具" && panel.ScreenBounds == initialBounds, "stable hover label");
             var bmp = new RenderTargetBitmap((int)panel.Width, (int)panel.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(panel);
+            byte[] pixel = new byte[4];
+            bmp.CopyPixels(new Int32Rect(16,(int)panel.Height/2,1,1),pixel,4,0);
+            Check(Math.Abs(pixel[3] - 51) <= 3, $"folder alpha {pixel[3]}");
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bmp));
             using (var stream = File.Create("artifacts/folders.png")) png.Save(stream);
             Click((Button)panel.Tiles.Children[0]);
-            Until(within, () => panel.CountText.Text == "1");
+            Until(within, () => panel.ItemCount == 1);
+            Check(panel.Appearance == dock.Appearance && Glyph(0).IconWidth == 36, "child inherited settings");
             Check(panel.Heading.Text=="系统工具", "enter child");
             Click(panel.Back);
             Check(panel.Tiles.Children.Count == 9, "back from child");
@@ -114,9 +131,9 @@ internal static partial class Program
             edge.OpenItem = item => selected = item;
             Hover(0, 9);
             Click((Button)panel.Tiles.Children[0]);
-            Until(within, () => panel.CountText.Text == "3");
+            Until(within, () => panel.ItemCount == 3);
             Click((Button)panel.Tiles.Children[0]);
-            Until(within, () => panel.CountText.Text == "0");
+            Until(within, () => panel.ItemCount == 0);
             Check(panel.Status.IsVisible && panel.Heading.Text == Path.GetFileName(empty), "empty folder hint");
             Click(panel.Back);
             Click(panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == exePath));

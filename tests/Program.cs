@@ -273,6 +273,7 @@ internal static partial class Program
         var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
         var dock = window.Dock;
         Check(window.IsVisible && window.Busy && dock.PreviewHover, "live preview not pinned");
+        Check(window.Folders.Panel is { Preview: true, IsVisible: true }, "folder preview not shown");
         var bitmap = new RenderTargetBitmap((int)editor.ActualWidth, (int)editor.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(editor);
         var png = new PngBitmapEncoder();
@@ -307,10 +308,16 @@ internal static partial class Program
         Pump(90);
         var expected = new DockAppearance(64, 10, 1.85, 78);
         Check(dock.Appearance == expected && bounds != dock.PanelBounds, "live appearance");
+        var preview = window.Folders.Panel!;
+        Check(preview.Appearance == expected && preview.Tiles.Width == preview.Tiles.Columns * expected.Step,
+            "folder preview did not update");
+        Check(Math.Abs(((DockGlyph)((Button)preview.Tiles.Children[1]).Content).IconWidth - 118.4) < .01,
+            "folder preview magnification");
         Check(File.ReadAllText(store.FileName) == oldJson, "preview wrote settings");
         editor.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump(70);
         Check(!dock.PreviewHover && dock.Appearance == state.Appearance && dock.PanelBounds == bounds, "cancel preview");
+        Check(!window.Folders.Visible, "folder preview left open");
         host.OpenSettings();
         editor = host.Settings!;
         editor.IconSize.Value = 64;

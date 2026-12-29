@@ -156,7 +156,7 @@ public sealed partial class QuickDock : FrameworkElement
     void Animate()
     {
         long now = clock.ElapsedMilliseconds;
-        double t = Math.Clamp((now - zoomStart) / 200d, 0, 1);
+        double t = Math.Clamp((now - zoomStart) / (double)DockAppearance.HoverMilliseconds, 0, 1);
         double mix = 1 - Math.Pow(1 - t, 3);
         for (int i = 0; i < zooms.Length; i++)
             zooms[i] = startZooms[i] * (1 - mix) + layout.Lens(i, hover) * mix;

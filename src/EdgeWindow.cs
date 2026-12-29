@@ -72,7 +72,7 @@ internal sealed class EdgeWindow : Window
 
     internal void Position()
     {
-        Folders.Dismiss();
+        if (!Dock.PreviewHover) Folders.Dismiss();
         var work = Screen.Work;
         double dpi = Screen.Dpi;
         Dock.Measure(new Size(work.Width / dpi * .87, work.Height / dpi * .9));
@@ -130,7 +130,8 @@ internal sealed class EdgeWindow : Window
             Reveal(480);
 
         if (!IsVisible) return;
-        if (Busy || Dock.IsInteracting || progress < 1 || target == 0) Folders.Dismiss();
+        if (Dock.PreviewHover && progress == 1) Folders.Preview();
+        else if (Busy || Dock.IsInteracting || progress < 1 || target == 0) Folders.Dismiss();
         else if (Folders.Track(cursor, now, Desktop.Cancel)) insideAt = now;
         var local = PointFromScreen(cursor);
         bool corridor = Screen.Bounds.Contains(cursor) && cursor.X >= Screen.Work.Right - 22 * Screen.Dpi;

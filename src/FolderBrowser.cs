@@ -15,6 +15,16 @@ internal sealed class FolderBrowser(EdgeWindow host)
     internal FolderWindow? Panel { get; private set; }
     internal bool Visible => Panel?.IsVisible == true;
 
+    internal void Preview()
+    {
+        var dock = host.Dock;
+        if (dock.PanelBounds.Width <= 0) return;
+        var anchor = dock.PointToScreen(new Point(dock.PanelBounds.Left, dock.PanelBounds.Top + dock.PanelBounds.Height / 2));
+        Panel ??= new FolderWindow(Launch) { Owner = host };
+        Panel.ShowPreview(host.Screen, anchor, dock);
+        dock.SuppressHint = true;
+    }
+
     internal void Dismiss()
     {
         if (Visible) Panel!.Dismiss();
@@ -71,7 +81,7 @@ internal sealed class FolderBrowser(EdgeWindow host)
                 dock.ItemCenter(index) is Point center) {
                 var anchor = dock.PointToScreen(new Point(dock.PanelBounds.Left, center.Y));
                 Panel ??= new FolderWindow(Launch) { Owner = host };
-                Panel.Present(folder, host.Screen, anchor);
+                Panel.Present(folder, host.Screen, anchor, dock);
                 dock.SuppressHint = true;
                 expanded = index;
                 lastInside = now;
