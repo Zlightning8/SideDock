@@ -178,6 +178,28 @@ internal static partial class Program
             Check(panel.CaptionFrame.Background == null && panel.Caption.Effect != null, "long title shadow");
             Click(longName);
             Check(selected?.Path == exePath && !browser.Visible, "executable sent to launcher");
+            Hover(0, 9);
+            var tile = panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == probe);
+            var dragStart = tile.TranslatePoint(new Point(12, 12), panel);
+            var outside = new Point(-125, dragStart.Y);
+            panel.BeginTileDrag(tile, dragStart);
+            panel.MoveTile(outside);
+            Check(edge.Removal.Following, "folder drag ghost");
+            panel.ReleaseTile(dragStart);
+            Check(!edge.Removal.IsVisible && panel.ItemCount == 9 && tile.Opacity == 1, "folder drag back");
+            panel.BeginTileDrag(tile, dragStart);
+            panel.MoveTile(outside);
+            Track(outside, 40, true);
+            Check(!edge.Removal.IsVisible && !browser.Visible, "folder drag escape");
+            Hover(0, 9);
+            tile = panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == probe);
+            panel.BeginTileDrag(tile, dragStart);
+            panel.MoveTile(outside);
+            panel.ReleaseTile(outside);
+            Check(panel.ItemCount == 8 && File.Exists(probe) && edge.Removal.Playing && selected?.Path == exePath,
+                "hide shortcut in this listing only");
+            Track(Inside(panel), 40, true);
+            Pump(RemovalEffect.Duration + 100);
             for (int i=0; i<12; i++) File.Copy(probe, Path.Combine(root,$"Test {i}.lnk"));
             Hover(0, 21);
             Check(panel.Pager.IsVisible && panel.Tiles.Children.Count == 16, "page size");

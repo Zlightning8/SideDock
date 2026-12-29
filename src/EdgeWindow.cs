@@ -12,6 +12,8 @@ internal sealed class EdgeWindow : Window
 {
     internal readonly QuickDock Dock = new();
     internal FolderBrowser Folders { get; }
+    RemovalEffect? removal;
+    internal RemovalEffect Removal => removal ??= new RemovalEffect(this);
     internal Action<Entry> OpenItem { get; set; } = Shell.Open;
     readonly TranslateTransform slide = new();
     readonly DispatcherTimer timer = new(DispatcherPriority.Background);
@@ -39,6 +41,9 @@ internal sealed class EdgeWindow : Window
         Width = Height = 1;
         Dock.Items = shelf.Items;
         Dock.Appearance = shelf.Appearance;
+        Dock.DragOutside += (_,e) => Removal.Follow(Dock.PointToScreen(e.Position), e.Item,
+            Dock.IconProvider?.Invoke(e.Item), Dock.Appearance);
+        Dock.OutsideDragEnded += (_,_) => removal?.Cancel();
         Dock.RenderTransform = slide;
         Content = Dock;
         Desktop.Prepare(this);

@@ -45,6 +45,7 @@ internal static partial class Program
             TestIconSizing();
             TestLayout();
             TestControl();
+            TestRemoval();
             TestFolders();
             TestAppearance();
             TestDisplays();
@@ -54,6 +55,62 @@ internal static partial class Program
         } catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         finally { app.Shutdown(); Directory.Delete(Temp, true); }
     }
+    static void TestRemoval()
+    {
+        var store = new Library(Path.Combine(Temp,"removal-store"));
+        string path = Path.Combine(Temp,"测试.lnk");
+        var state = new Shelf(null, [new Entry(path)]);
+        store.Save(state);
+        using var host = new DesktopHost(store, state);
+        host.Show();
+        Pump(350);
+        var edge = Application.Current.Windows.OfType<EdgeWindow>().Single();
+        var dock = edge.Dock;
+        var start = dock.ItemCenter(0)!.Value;
+        var far = new Point(-350, start.Y);
+        dock.BeginPress(start);
+        foreach (var screen in Desktop.Screens()) {
+            Point center = screen.Work.TopLeft + (screen.Work.BottomRight - screen.Work.TopLeft) / 2;
+            dock.UpdatePointer(dock.PointFromScreen(center));
+            Pump(65);
+            var effect = edge.Removal;
+            Check(effect.Following, "drag ghost missing");
+            var actual = effect.PointToScreen(new Point(effect.ActualWidth / 2, effect.ActualHeight / 2));
+            Check((actual - center).Length < 3, $"ghost center {actual} should be at {center}");
+        }
+        dock.UpdatePointer(start);
+        dock.ReleaseAt(start);
+        Check(!edge.Removal.IsVisible && dock.Items.Count == 1, "drag back removed a shortcut");
+        dock.BeginPress(start);
+        dock.UpdatePointer(far);
+        dock.ResetInteraction();
+        dock.ReleaseAt(far);
+        Check(!edge.Removal.IsVisible && dock.Items.Count == 1, "cancelled drag");
+        dock.BeginPress(start);
+        dock.UpdatePointer(far);
+        Pump(50);
+        var preview = new DrawingVisual();
+        using var draw = preview.RenderOpen();
+        draw.DrawRectangle(Brushes.SlateGray, null, new Rect(0, 0, 960, 160));
+        void Snapshot(int i) {
+            var bitmap = new RenderTargetBitmap(224, 224, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render((Visual)edge.Removal.Content);
+            draw.DrawImage(bitmap, new Rect(160 * i - 32, -32, 224, 224));
+        }
+        Snapshot(0);
+        dock.ReleaseAt(far);
+        Check(edge.Removal.Playing && store.Load().Items.Count == 0 && File.Exists(path), "remove and animate");
+        for (int i = 1; i < 6; i++) { Pump(60); Snapshot(i); }
+        draw.Close();
+        var strip = new RenderTargetBitmap(960, 160, 96, 96, PixelFormats.Pbgra32);
+        strip.Render(preview);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(strip));
+        using (var stream = File.Create("artifacts/removal.png")) png.Save(stream);
+        Pump(RemovalEffect.Duration - 300 + 180);
+        Check(!edge.Removal.Playing && !edge.Removal.IsVisible, "removal animation did not end");
+    }
+
     static void TestLibrary()
     {
         var store = new Library(Temp);

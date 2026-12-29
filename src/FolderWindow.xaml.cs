@@ -16,6 +16,10 @@ internal partial class FolderWindow : Window
 {
     readonly Icons icons;
     readonly Action<Entry> launch;
+    readonly EdgeWindow host;
+    Button? pressedTile;
+    Point pressAt;
+    bool draggingTile;
     readonly List<(Entry Item, DockGlyph Glyph)> images = [];
     readonly Stack<(FolderListing Listing, int Page)> history = new();
     CancellationTokenSource? cancel;
@@ -35,10 +39,11 @@ internal partial class FolderWindow : Window
     int Pages => Math.Max(1, (listing.Items.Count + Capacity - 1) / Capacity);
     internal Rect ScreenBounds { get; private set; }
 
-    internal FolderWindow(Action<Entry> launch)
+    internal FolderWindow(Action<Entry> launch, EdgeWindow host)
     {
         InitializeComponent();
         this.launch = launch;
+        this.host = host;
         icons = new Icons(Dispatcher, RefreshImages);
         icons.Start();
         Desktop.Prepare(this);
@@ -136,6 +141,7 @@ internal partial class FolderWindow : Window
 
     void RenderPage()
     {
+        CancelTileDrag();
         Heading.Text = listing.Name;
         Heading.ToolTip = Preview ? null : listing.Path;
         Back.Visibility = history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -172,6 +178,22 @@ internal partial class FolderWindow : Window
         button.Content = glyph;
         button.MouseEnter += (_,_) => Highlight(index);
         button.MouseLeave += (_,_) => Highlight(-1);
+        if (!Preview && !item.IsFolder) {
+            // Let Button capture the mouse and handle ordinary clicks.
+            button.PreviewMouseLeftButtonDown += (_,e) => BeginTileDrag(button, e.GetPosition(this));
+            button.PreviewMouseMove += (_,e) => {
+                if (pressedTile == button && button.IsMouseCaptured && e.LeftButton == MouseButtonState.Pressed)
+                    MoveTile(e.GetPosition(this));
+            };
+            button.PreviewMouseLeftButtonUp += (_,e) => {
+                if (pressedTile != button || !draggingTile) return;
+                e.Handled = true;
+                ReleaseTile(e.GetPosition(this));
+            };
+            button.LostMouseCapture += (_,_) => {
+                if (pressedTile == button) CancelTileDrag();
+            };
+        }
         button.Click += (_,_) => {
             if (Preview) return;
             if (item.IsFolder) {
@@ -180,6 +202,56 @@ internal partial class FolderWindow : Window
             } else launch(entry);
         };
         Tiles.Children.Add(button);
+    }
+
+    internal void BeginTileDrag(Button button, Point p)
+    {
+        pressedTile = button;
+        pressAt = p;
+    }
+
+    internal bool MoveTile(Point p)
+    {
+        if (pressedTile is not Button button || (!draggingTile && (p - pressAt).Length <= 6)) return false;
+        draggingTile = true;
+        if (new Rect(RenderSize).Contains(p)) {
+            if (button.Opacity < 1) {
+                host.Removal.Cancel();
+                button.Opacity = 1;
+                Highlight(-1);
+            }
+            return false;
+        }
+        button.Opacity = .26;
+        Caption.Text = "松开临时隐藏";
+        host.Removal.Follow(PointToScreen(p), ((FolderItem)button.Tag).Entry, ((DockGlyph)button.Content).Source, Appearance);
+        return true;
+    }
+
+    internal void ReleaseTile(Point p)
+    {
+        if (pressedTile is not Button button) return;
+        bool outside = MoveTile(p);
+        if (outside) host.Removal.Commit();
+        CancelTileDrag();
+        // Folder listings are transient. Never delete or move files on disk.
+        if (!outside) return;
+        listing.Items.Remove((FolderItem)button.Tag);
+        page = Math.Min(page, Pages - 1);
+        RenderPage();
+    }
+
+    void CancelTileDrag()
+    {
+        if (pressedTile is not Button button) return;
+        pressedTile = null;
+        if (draggingTile) {
+            draggingTile = false;
+            host.Removal.Cancel();
+            button.Opacity = 1;
+            Highlight(-1);
+        }
+        if (button.IsMouseCaptured) button.ReleaseMouseCapture();
     }
 
     void RefreshImages()
@@ -226,6 +298,7 @@ internal partial class FolderWindow : Window
     void Wheel(object sender, MouseWheelEventArgs e) { Turn(-Math.Sign(e.Delta)); e.Handled = true; }
     void Turn(int delta)
     {
+        if (pressedTile != null) return;
         int next = Math.Clamp(page + delta, 0, Pages - 1);
         if (next == page) return;
         page = next;
@@ -234,6 +307,7 @@ internal partial class FolderWindow : Window
 
     internal void Dismiss()
     {
+        CancelTileDrag();
         StopRead();
         Preview = false;
         Hide();
@@ -246,6 +320,7 @@ internal partial class FolderWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CancelTileDrag();
         StopRead();
         icons.Dispose();
         base.OnClosed(e);

@@ -73,6 +73,7 @@ internal static class Rocket
 {
     const string Folder = @"D:\Program Files\A1\RocketDock1-3-5";
     internal static string Skin => Path.Combine(Folder, @"Skins\CrystalXP.net\bg.png");
+    internal static string Poof => Path.Combine(Folder, @"Defaults\DefaultPoof\Poof.png");
     internal static string Ini => Path.Combine(Folder, "Settings.ini");
 
     internal static List<Entry> Read(string ini)

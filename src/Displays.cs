@@ -81,10 +81,10 @@ internal static class Desktop
     internal static Point Cursor => GetCursorPos(out var p) ? new Point(p.X, p.Y) : new Point(-99999, -99999);
     internal static bool LeftDown => (GetAsyncKeyState(1) & 0x8000) != 0;
     internal static bool Cancel => (GetAsyncKeyState(27) & 0x8000) != 0;
-    internal static void Prepare(Window window)
+    internal static void Prepare(Window window, bool clickThrough = false)
     {
         var hwnd = new WindowInteropHelper(window).EnsureHandle();
-        SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x80 | 0x08000000); // tool window, no activation
+        SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x80 | 0x08000000 | (clickThrough ? 0x20 : 0));
     }
     internal static void Position(Window window, double left, double top, double width, double height)
     {

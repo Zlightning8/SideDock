@@ -64,7 +64,10 @@ internal sealed class DesktopHost : IDisposable
         dock.LaunchRequested += (_,e) => window.OpenItem(e.Item!);
         dock.ContextRequested += (_,e) => MenuAtCursor(e);
         dock.FilesDropped += (_,e) => Try(() => Add(e.Paths.ToArray(), e.Index));
-        dock.MoveRequested += (_,e) => Try(() => Apply(this.shelf.Move(e.Source, e.Destination)));
+        dock.MoveRequested += (_,e) => Try(() => {
+            Apply(this.shelf.Move(e.Source, e.Destination));
+            if (e.Destination == null) window.Removal.Commit();
+        });
         dock.AddRequested += (_,_) => Try(ChooseFiles);
         trayIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
         tray = new Forms.NotifyIcon { Icon = trayIcon, ContextMenuStrip = trayMenu, Text = "侧边快捷栏", Visible = true };

@@ -25,6 +25,11 @@ public sealed class DockFilesEventArgs(string[] paths, int index) : EventArgs
     public IReadOnlyList<string> Paths { get; } = paths;
     public int Index { get; } = index;
 }
+public sealed class DockDragEventArgs(Entry item, Point position) : EventArgs
+{
+    public Entry Item { get; } = item;
+    public Point Position { get; } = position;
+}
 
 /// <summary>A right-aligned WPF launcher surface. The host owns the item list and all side effects.</summary>
 public sealed partial class QuickDock : FrameworkElement
@@ -33,6 +38,8 @@ public sealed partial class QuickDock : FrameworkElement
     public event EventHandler<DockItemEventArgs>? ContextRequested;
     public event EventHandler<DockMoveEventArgs>? MoveRequested;
     public event EventHandler<DockFilesEventArgs>? FilesDropped;
+    public event EventHandler<DockDragEventArgs>? DragOutside;
+    public event EventHandler? OutsideDragEnded;
     public event EventHandler? AddRequested;
     public static readonly DependencyProperty ItemsProperty = DependencyProperty.Register(
         nameof(Items), typeof(IReadOnlyList<Entry>), typeof(QuickDock),
@@ -83,7 +90,7 @@ public sealed partial class QuickDock : FrameworkElement
     long zoomStart = -1000, bounceStart = -1000;
     int hover = -1, pressed = -1, bouncing = -1, insertion = -1, page;
     Point down, pointer;
-    bool dragging, incoming, dirty = true;
+    bool dragging, outside, incoming, dirty = true;
 
     public QuickDock()
     {
@@ -112,6 +119,7 @@ public sealed partial class QuickDock : FrameworkElement
     }
     public void ResetInteraction()
     {
+        if (dragging) EndOutsideDrag();
         pressed = hover = bouncing = insertion = -1;
         incoming = dragging = false;
         if (IsMouseCaptured) ReleaseMouseCapture();
@@ -176,7 +184,25 @@ public sealed partial class QuickDock : FrameworkElement
         if (pressed >= 0 && (pointer - down).Length > 6) dragging = true;
         if (!dragging) FocusCell(layout.Hit(pointer, hover));
         Cursor = dragging ? Cursors.SizeAll : hover >= 0 || Items.Count == 0 ? Cursors.Hand : null;
-        if (dragging) InvalidateVisual();
+        if (dragging) {
+            TrackOutsideDrag(p);
+            InvalidateVisual();
+        }
+    }
+    void TrackOutsideDrag(Point p)
+    {
+        if (layout.Inside(p, 10) || pressed < 0 || pressed >= Items.Count) {
+            EndOutsideDrag();
+            return;
+        }
+        outside = true;
+        DragOutside?.Invoke(this, new(Items[pressed], p));
+    }
+    void EndOutsideDrag()
+    {
+        if (!outside) return;
+        outside = false;
+        OutsideDragEnded?.Invoke(this, EventArgs.Empty);
     }
     protected override void OnMouseLeave(MouseEventArgs e)
     {
@@ -212,6 +238,7 @@ public sealed partial class QuickDock : FrameworkElement
         if (pressed < 0) return;
         int index = pressed;
         bool moved = dragging;
+        if (moved) TrackOutsideDrag(p);
         int target = layout.Hit(p, moved ? -1 : pressed);
         pressed = -1;
         dragging = false;
@@ -220,8 +247,10 @@ public sealed partial class QuickDock : FrameworkElement
         FocusCell(target);
         InvalidateVisual();
         if (moved) {
-            if (!layout.Inside(p, 10)) MoveRequested?.Invoke(this, new(index, null));
-            else if (target >= 0 && target != index) MoveRequested?.Invoke(this, new(index, target));
+            try {
+                if (!layout.Inside(p, 10)) MoveRequested?.Invoke(this, new(index, null));
+                else if (target >= 0 && target != index) MoveRequested?.Invoke(this, new(index, target));
+            } finally { EndOutsideDrag(); }
         } else if (target == index && index < Items.Count) {
             bouncing = index;
             bounceStart = clock.ElapsedMilliseconds;
