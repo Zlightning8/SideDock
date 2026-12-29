@@ -309,7 +309,7 @@ internal static partial class Program
         var expected = new DockAppearance(64, 10, 1.85, 78);
         Check(dock.Appearance == expected && bounds != dock.PanelBounds, "live appearance");
         var preview = window.Folders.Panel!;
-        Check(preview.Appearance == expected && preview.Tiles.Width == preview.Tiles.Columns * expected.Step,
+        Check(preview.Appearance == expected && preview.Tiles.Width == preview.Tiles.Columns * preview.TileWidth,
             "folder preview did not update");
         Check(Math.Abs(((DockGlyph)((Button)preview.Tiles.Children[1]).Content).IconWidth - 118.4) < .01,
             "folder preview magnification");

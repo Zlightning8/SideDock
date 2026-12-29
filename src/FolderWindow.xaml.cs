@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,6 +28,9 @@ internal partial class FolderWindow : Window
     internal bool Preview { get; private set; }
     internal int? ItemCount => read == null ? listing.Items.Count : null;
     double FrameHeight => 24 + 36 + 32 + 2 * Appearance.Padding;
+    // Reserve the full hover height above the caption, so its baseline never moves.
+    internal double TileWidth => Math.Max(68, Appearance.IconSize) + Appearance.Spacing;
+    internal double TileHeight => Math.Max(Appearance.Step, Math.Ceiling(Appearance.IconSize * Appearance.HoverScale)) + 8 + 24;
     int Capacity => maxRows * Tiles.Columns;
     int Pages => Math.Max(1, (listing.Items.Count + Capacity - 1) / Capacity);
     internal Rect ScreenBounds { get; private set; }
@@ -74,11 +78,11 @@ internal partial class FolderWindow : Window
         history.Clear();
         double available = (anchor.X - screen.Work.Left) / screen.Dpi;
         double margin = 24 + 2 * Appearance.Padding;
-        Tiles.Columns = Math.Clamp((int)((available - margin) / Appearance.Step), 1, 4);
-        Tiles.Width = Appearance.Step * Tiles.Columns;
+        Tiles.Columns = Math.Clamp((int)((available - margin) / TileWidth), 1, 4);
+        Tiles.Width = TileWidth * Tiles.Columns;
         Width = Math.Max(250, margin + Tiles.Width);
-        maxRows = Math.Clamp((int)((screen.Work.Height / screen.Dpi - FrameHeight) / Appearance.Step), 1, 4);
-        Height = FrameHeight + Appearance.Step;
+        maxRows = Math.Clamp((int)((screen.Work.Height / screen.Dpi - FrameHeight) / TileHeight), 1, 4);
+        Height = FrameHeight + TileHeight;
     }
 
     void Reveal()
@@ -145,7 +149,7 @@ internal partial class FolderWindow : Window
 
         var visible = listing.Items.Skip(page * Capacity).Take(Capacity).ToList();
         Tiles.Rows = Math.Clamp((listing.Items.Count + Tiles.Columns - 1) / Tiles.Columns, 1, maxRows);
-        Tiles.Height = Appearance.Step * Tiles.Rows;
+        Tiles.Height = TileHeight * Tiles.Rows;
         // Keep the hit area steady on the last page and while browsing a smaller child folder.
         Height = Math.Max(Height, FrameHeight + Tiles.Height);
         Place();
@@ -161,7 +165,7 @@ internal partial class FolderWindow : Window
     {
         var entry = item.Entry;
         var button = new Button { Template = (ControlTemplate)FindResource("Tile"), Padding = new Thickness(0),
-            ToolTip = entry.Name + "\n" + entry.Path, Tag = item };
+            ToolTip = entry.Name + "\n" + entry.Path, Tag = item, DataContext = item };
         int index = images.Count;
         var glyph = new DockGlyph(entry, Appearance);
         images.Add((entry, glyph));
@@ -189,8 +193,15 @@ internal partial class FolderWindow : Window
     {
         if (images.Count != Tiles.Children.Count || focus >= images.Count) return;
         if (Preview && focus < 0) focus = Math.Min(1, images.Count - 1);
-        Caption.Text = focus >= 0 ? images[focus].Item.Name :
-            ItemCount is int count ? $"{count} 个项目" : "";
+        Caption.Text = ItemCount is int count ? $"{count} 个项目" : "";
+        if (focus >= 0) {
+            var name = images[focus].Item.Name;
+            var text = new FormattedText(name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                12, Foreground, null, TextFormattingMode.Display, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            // Allow for the caption's 3px margin and 4px padding on each side.
+            if (text.Width > TileWidth - 14) Caption.Text = name;
+        }
         for (int i = 0; i < images.Count; i++) {
             Panel.SetZIndex(Tiles.Children[i], i == focus ? 1 : 0);
             int distance = focus < 0 ? int.MaxValue :

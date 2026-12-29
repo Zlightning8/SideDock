@@ -36,7 +36,19 @@
         </Style>
         <ControlTemplate x:Key="Tile" TargetType="Button">
             <Grid Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="24"/>
+                </Grid.RowDefinitions>
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top"
+                        Background="{DynamicResource CaptionBackground}" CornerRadius="5"
+                        Padding="4,1" Margin="3,0" IsHitTestVisible="False">
+                    <TextBlock x:Name="ItemName" Text="{Binding Entry.Name}" FontSize="12"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               TextAlignment="Center" TextOptions.TextFormattingMode="Display"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </Border>
             </Grid>
         </ControlTemplate>
     </Window.Resources>

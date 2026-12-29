@@ -97,16 +97,34 @@ internal static partial class Program
             Check(browser.Visible, "popup lost on crossing");
             Pump(180);
             Check(panel.Appearance == dock.Appearance, "folder inherited settings");
-            Check(panel.Tiles.Width / panel.Tiles.Columns == dock.Appearance.Step &&
-                panel.Tiles.Height / panel.Tiles.Rows == dock.Appearance.Step, "folder spacing");
+            Check(panel.Tiles.Width / panel.Tiles.Columns == panel.TileWidth &&
+                panel.Tiles.Height / panel.Tiles.Rows == panel.TileHeight, "folder spacing");
             DockGlyph Glyph(int n) => (DockGlyph)((Button)panel.Tiles.Children[n]).Content;
+            Point CheckLabels() {
+                panel.UpdateLayout();
+                var first = new Point();
+                for (int n = 0; n < panel.Tiles.Children.Count; n++) {
+                    var tile = (Button)panel.Tiles.Children[n];
+                    var label = (TextBlock)tile.Template.FindName("ItemName", tile);
+                    Check(label.IsVisible && label.Text == ((FolderItem)tile.Tag).Entry.Name &&
+                          label.ActualWidth > 0 && label.ActualWidth < tile.ActualWidth, "tile label missing");
+                    var textPos = label.TranslatePoint(new Point(label.ActualWidth / 2, 0), tile);
+                    var glyphPos = Glyph(n).TranslatePoint(new Point(Glyph(n).ActualWidth / 2, Glyph(n).ActualHeight / 2), tile);
+                    Check(Math.Abs(textPos.X - glyphPos.X) <= 1 && textPos.Y > glyphPos.Y + Glyph(n).IconWidth / 2 &&
+                          textPos.Y + label.ActualHeight <= tile.ActualHeight, "tile label obscured or off center");
+                    if (n == 0) first = textPos;
+                }
+                return first;
+            }
+            var initialName = CheckLabels();
             Check(Glyph(0).IconWidth == 36, "folder icon size");
             var initialBounds = panel.ScreenBounds;
             panel.Highlight(0);
             Pump(260);
             Check(Math.Abs(Glyph(0).IconWidth - 57.6) < .01 && Math.Abs(Glyph(1).IconWidth - 40.32) < .01,
                 "folder and neighbour hover");
-            Check(panel.Caption.Text == "系统工具" && panel.ScreenBounds == initialBounds, "stable hover label");
+            Check(panel.Caption.Text == "9 个项目" && panel.ScreenBounds == initialBounds, "stable hover label");
+            Check(initialName == CheckLabels(), "hover shifted the label");
             var bmp = new RenderTargetBitmap((int)panel.Width, (int)panel.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(panel);
             byte[] pixel = new byte[4];
@@ -119,12 +137,13 @@ internal static partial class Program
             Until(within, () => panel.ItemCount == 1);
             Check(panel.Appearance == dock.Appearance && Glyph(0).IconWidth == 36, "child inherited settings");
             Check(panel.Heading.Text=="系统工具", "enter child");
+            CheckLabels();
             Click(panel.Back);
             Check(panel.Tiles.Children.Count == 9, "back from child");
             var launch = panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == probe);
             Click(launch);
             Check(!browser.Visible && System.Threading.SpinWait.SpinUntil(() => File.Exists(marker), 6000), "folder shortcut launch");
-            var exePath = Path.Combine(nested, "SideDockProbe.exe");
+            var exePath = Path.Combine(nested, "SideDockProbe-长名称测试.exe");
             File.Copy(Environment.ProcessPath!, exePath);
             var empty = Directory.CreateDirectory(Path.Combine(nested, "空目录")).FullName;
             Entry? selected = null;
@@ -136,13 +155,18 @@ internal static partial class Program
             Until(within, () => panel.ItemCount == 0);
             Check(panel.Status.IsVisible && panel.Heading.Text == Path.GetFileName(empty), "empty folder hint");
             Click(panel.Back);
-            Click(panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == exePath));
+            var longName = panel.Tiles.Children.OfType<Button>().Single(b => ((FolderItem)b.Tag).Entry.Path == exePath);
+            panel.Highlight(panel.Tiles.Children.IndexOf(longName), false);
+            CheckLabels();
+            Check(panel.Caption.Text == Path.GetFileNameWithoutExtension(exePath), "long title on hover");
+            Click(longName);
             Check(selected?.Path == exePath && !browser.Visible, "executable sent to launcher");
             for (int i=0; i<12; i++) File.Copy(probe, Path.Combine(root,$"Test {i}.lnk"));
             Hover(0, 21);
             Check(panel.Pager.IsVisible && panel.Tiles.Children.Count == 16, "page size");
             Click(panel.Next);
             Check(panel.Tiles.Children.Count == 5 && !panel.Next.IsEnabled, "last page");
+            CheckLabels();
             Click(panel.Prev);
             Check(!panel.Prev.IsEnabled, "first page");
             Track(Inside(panel), 40, true);
@@ -151,6 +175,7 @@ internal static partial class Program
                 edge.RefreshScreen(display.Id);
                 Pump(80);
                 Hover(0, 21);
+                CheckLabels();
                 Check(display.Work.Contains(panel.ScreenBounds), "popup out of monitor bounds");
                 var bottom = panel.PointToScreen(new Point(panel.ActualWidth,panel.ActualHeight));
                 Check((bottom - panel.ScreenBounds.BottomRight).Length < 3, "DPI mismatch");
