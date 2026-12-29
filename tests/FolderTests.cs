@@ -108,6 +108,9 @@ internal static partial class Program
                     var label = (TextBlock)tile.Template.FindName("ItemName", tile);
                     Check(label.IsVisible && label.Text == ((FolderItem)tile.Tag).Entry.Name &&
                           label.ActualWidth > 0 && label.ActualWidth < tile.ActualWidth, "tile label missing");
+                    Check(label.Foreground is SolidColorBrush fg && fg.Color == Colors.White &&
+                          label.Background == null && VisualTreeHelper.GetParent(label) is Border { Background: null } &&
+                          label.Effect is System.Windows.Media.Effects.DropShadowEffect, "desktop label styling");
                     var textPos = label.TranslatePoint(new Point(label.ActualWidth / 2, 0), tile);
                     var glyphPos = Glyph(n).TranslatePoint(new Point(Glyph(n).ActualWidth / 2, Glyph(n).ActualHeight / 2), tile);
                     Check(Math.Abs(textPos.X - glyphPos.X) <= 1 && textPos.Y > glyphPos.Y + Glyph(n).IconWidth / 2 &&
@@ -133,6 +136,19 @@ internal static partial class Program
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bmp));
             using (var stream = File.Create("artifacts/folders.png")) png.Save(stream);
+            var comparison = new DrawingVisual();
+            using (var dc = comparison.RenderOpen()) {
+                for (int i = 0; i < 2; i++) {
+                    var area = new Rect(i * bmp.Width, 0, bmp.Width, bmp.Height);
+                    dc.DrawRectangle(i == 0 ? Brushes.WhiteSmoke : Brushes.MidnightBlue, null, area);
+                    dc.DrawImage(bmp, area);
+                }
+            }
+            var backgrounds = new RenderTargetBitmap(2 * bmp.PixelWidth, bmp.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+            backgrounds.Render(comparison);
+            var samples = new PngBitmapEncoder();
+            samples.Frames.Add(BitmapFrame.Create(backgrounds));
+            using (var stream = File.Create("artifacts/folder-labels.png")) samples.Save(stream);
             Click((Button)panel.Tiles.Children[0]);
             Until(within, () => panel.ItemCount == 1);
             Check(panel.Appearance == dock.Appearance && Glyph(0).IconWidth == 36, "child inherited settings");
@@ -159,6 +175,7 @@ internal static partial class Program
             panel.Highlight(panel.Tiles.Children.IndexOf(longName), false);
             CheckLabels();
             Check(panel.Caption.Text == Path.GetFileNameWithoutExtension(exePath), "long title on hover");
+            Check(panel.CaptionFrame.Background == null && panel.Caption.Effect != null, "long title shadow");
             Click(longName);
             Check(selected?.Path == exePath && !browser.Visible, "executable sent to launcher");
             for (int i=0; i<12; i++) File.Copy(probe, Path.Combine(root,$"Test {i}.lnk"));

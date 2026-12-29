@@ -193,15 +193,18 @@ internal partial class FolderWindow : Window
     {
         if (images.Count != Tiles.Children.Count || focus >= images.Count) return;
         if (Preview && focus < 0) focus = Math.Min(1, images.Count - 1);
-        Caption.Text = ItemCount is int count ? $"{count} 个项目" : "";
+        string? longName = null;
         if (focus >= 0) {
             var name = images[focus].Item.Name;
             var text = new FormattedText(name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
                 12, Foreground, null, TextFormattingMode.Display, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             // Allow for the caption's 3px margin and 4px padding on each side.
-            if (text.Width > TileWidth - 14) Caption.Text = name;
+            if (text.Width > TileWidth - 14) longName = name;
         }
+        CaptionFrame.Style = (Style)FindResource(longName == null ? "CountBackground" : "DesktopShadow");
+        Caption.Style = longName == null ? null : (Style)FindResource("DesktopLabel");
+        Caption.Text = longName ?? (ItemCount is int count ? $"{count} 个项目" : "");
         for (int i = 0; i < images.Count; i++) {
             Panel.SetZIndex(Tiles.Children[i], i == focus ? 1 : 0);
             int distance = focus < 0 ? int.MaxValue :

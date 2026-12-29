@@ -7,6 +7,26 @@
     AllowsTransparency="True" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#172C46"
     PreviewMouseWheel="Wheel">
     <Window.Resources>
+        <Style x:Key="DesktopLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="2" Opacity=".85"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DesktopShadow" TargetType="Border">
+            <Setter Property="UseLayoutRounding" Value="True"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="Black" ShadowDepth="1" Direction="270" BlurRadius="3" Opacity=".9"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CountBackground" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CaptionBackground}"/>
+        </Style>
         <Style TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#203A56"/>
@@ -41,13 +61,11 @@
                     <RowDefinition Height="24"/>
                 </Grid.RowDefinitions>
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top"
-                        Background="{DynamicResource CaptionBackground}" CornerRadius="5"
+                <Border Grid.Row="1" Style="{StaticResource DesktopShadow}" HorizontalAlignment="Center" VerticalAlignment="Top"
                         Padding="4,1" Margin="3,0" IsHitTestVisible="False">
-                    <TextBlock x:Name="ItemName" Text="{Binding Entry.Name}" FontSize="12"
+                    <TextBlock x:Name="ItemName" Style="{StaticResource DesktopLabel}" Text="{Binding Entry.Name}" FontSize="12"
                                TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                               TextAlignment="Center" TextOptions.TextFormattingMode="Display"
-                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                               TextAlignment="Center"/>
                 </Border>
             </Grid>
         </ControlTemplate>
@@ -93,7 +111,7 @@
                         <Path Data="M 2 0 L 8 6 L 2 12" Stroke="#315773" StrokeThickness="1.8"/>
                     </Button>
                 </StackPanel>
-                <Border VerticalAlignment="Center" HorizontalAlignment="Left" Background="{DynamicResource CaptionBackground}"
+                <Border x:Name="CaptionFrame" VerticalAlignment="Center" HorizontalAlignment="Left"
                         Padding="7,3" CornerRadius="7" Margin="0,0,4,0">
                     <TextBlock x:Name="Caption" FontSize="12" TextTrimming="CharacterEllipsis"/>
                 </Border>
