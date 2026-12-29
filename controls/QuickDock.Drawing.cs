@@ -39,13 +39,15 @@ public sealed partial class QuickDock
         var pad = panel;
         pad.Width += 3;
         dc.DrawRectangle(Bridge, null, pad);
+        dc.PushOpacity(1 - Appearance.Transparency / 100d);
         // Slice the rotated CrystalXP background so that the corners retain their original radius.
         if (Skin is BitmapSource bitmap && bitmap.PixelWidth > 46 && bitmap.PixelHeight > 46) {
+            // Skin pixels may themselves be translucent, including along slice seams.
+            dc.DrawRoundedRectangle(Paint(0xfff2f8ff), null, panel, 10, 10);
             double[] sx = [0, 20, bitmap.PixelWidth - 18, bitmap.PixelWidth];
             double[] sy = [0, 20, bitmap.PixelHeight - 20, bitmap.PixelHeight];
             double[] dx = [panel.Left - 10, panel.Left + 10, panel.Right - 5, panel.Right + 13];
             double[] dy = [panel.Top - 12, panel.Top + 8, panel.Bottom - 8, panel.Bottom + 12];
-            dc.PushOpacity(.45);
             for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
                 var brush = new ImageBrush(bitmap) {
                     ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
@@ -54,15 +56,16 @@ public sealed partial class QuickDock
                 };
                 dc.DrawRectangle(brush, null, new Rect(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]));
             }
-            dc.Pop();
         } else {
             var shadow = panel;
             shadow.Offset(-2, 3);
             dc.DrawRoundedRectangle(Shade, null, shadow, 12, 12);
-            dc.DrawRoundedRectangle(Paint(0x82f2fbff), null, panel, 12, 12);
+            dc.DrawRoundedRectangle(Paint(0xfff2fbff), null, panel, 12, 12);
         }
-        dc.DrawRoundedRectangle(layout.Count == 0 ? Paint(0xd9f4faff) : Mist,
-            new Pen(incoming ? Blue : Border, incoming ? 2 : 1), panel, 10, 10);
+        dc.DrawRoundedRectangle(Mist, new Pen(Border, 1), panel, 10, 10);
+        dc.Pop();
+        if (layout.Count == 0) dc.DrawRoundedRectangle(Paint(0xd9f4faff), null, panel, 10, 10);
+        if (incoming) dc.DrawRoundedRectangle(null, new Pen(Blue, 2), panel, 10, 10);
     }
 
     void Hint(DrawingContext dc, string text, double y, bool remove = false)
@@ -108,14 +111,22 @@ public sealed partial class QuickDock
         var panel = layout.Panel;
         Glass(dc, panel);
         if (layout.Count == 0) { Empty(dc, panel); return; }
-        foreach (var cell in layout.Cells) {
+        // With narrow spacing the magnified icon can extend over its neighbours.
+        // Always paint it last without shifting the grid or moving hit targets.
+        bool simulate = preview && hover < 0;
+        int focus = simulate ? layout.First + Math.Min(layout.Rows - 1, 1) : hover;
+        for (int n = 0; n <= layout.Count; n++) {
+            int local = n == layout.Count ? focus - layout.First : n;
+            if (local < 0 || local >= layout.Count || (n < layout.Count && layout.First + local == focus)) continue;
+            var cell = layout.Cells[local];
             int i = cell.Index;
             if (i >= Items.Count) continue;
-            double zoom = zooms[i - layout.First];
+            double zoom = simulate ? layout.Lens(local, focus) : zooms[local];
             var box = cell.IconBox(zoom);
             if (zoom > 0 && !dragging) {
                 dc.PushOpacity(zoom);
-                dc.DrawEllipse(Glow, null, cell.Center, 43, 43);
+                double radius = box.Width / 2 + 3;
+                dc.DrawEllipse(Glow, null, cell.Center, radius, radius);
                 dc.Pop();
             }
             if (i == pressed && !dragging) box.Inflate(-3,-3);
@@ -127,8 +138,9 @@ public sealed partial class QuickDock
             DrawIcon(dc, Items[i], box);
             if (dragging && i == pressed) dc.Pop();
             if (incoming && (i == insertion || (i == Items.Count - 1 && insertion == Items.Count))) {
-                double y = cell.Center.Y + (i == insertion ? -.5 : .5) * Layout.Step;
-                dc.DrawRoundedRectangle(Blue, null, new Rect(cell.Center.X - 25, y - 1.5, 50, 3), 1.5, 1.5);
+                double y = cell.Center.Y + (i == insertion ? -.5 : .5) * layout.Step;
+                double line = Appearance.IconSize;
+                dc.DrawRoundedRectangle(Blue, null, new Rect(cell.Center.X - line / 2, y - 1.5, line, 3), 1.5, 1.5);
             }
         }
 
@@ -136,7 +148,8 @@ public sealed partial class QuickDock
             bool remove = !layout.Inside(pointer, 10);
             int target = layout.Hit(pointer);
             if (target >= 0) dc.DrawRoundedRectangle(Mist, new Pen(Blue, 2), layout.Cells[target-layout.First].IconBox(0), 10, 10);
-            if (!remove) DrawIcon(dc, Items[pressed], new Rect(pointer.X - 28, pointer.Y - 28, 56, 56));
+            double drag = Appearance.IconSize + 6;
+            if (!remove) DrawIcon(dc, Items[pressed], new Rect(pointer.X - drag / 2, pointer.Y - drag / 2, drag, drag));
             else Hint(dc, "松开移除快捷方式", layout.Cells[pressed - layout.First].Center.Y, true);
         } else if (!incoming && hover >= layout.First && hover < layout.First + layout.Count && hover < Items.Count)
             Hint(dc, Items[hover].Name, layout.Cells[hover - layout.First].Center.Y);

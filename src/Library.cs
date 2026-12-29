@@ -11,6 +11,7 @@ namespace SideDock;
 
 internal sealed record Shelf(string? MonitorId, List<Entry> Items)
 {
+    public DockAppearance Appearance { get; init; } = DockAppearance.Default;
     public Shelf Insert(IEnumerable<Entry> additions, int index)
     {
         var items = Items.ToList();
@@ -51,7 +52,7 @@ internal sealed class Library(string folder)
         var shelf = JsonSerializer.Deserialize<Shelf>(File.ReadAllText(FileName), Options);
         if (shelf?.Items == null || shelf.Items.Any(i => i == null || string.IsNullOrWhiteSpace(i.Path)))
             throw new InvalidDataException("快捷栏配置不完整。");
-        return shelf;
+        return shelf with { Appearance = (shelf.Appearance ?? DockAppearance.Default).Normalize() };
     }
 
     internal void Save(Shelf shelf)

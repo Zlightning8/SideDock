@@ -4,20 +4,20 @@ using System.Windows;
 
 namespace SideDock.Controls;
 
-internal readonly record struct Cell(int Index, Point Center)
+internal readonly record struct Cell(int Index, Point Center, DockAppearance Style)
 {
     public Rect IconBox(double zoom)
     {
-        double size = Layout.Icon + Layout.Zoom * zoom;
+        double size = Style.IconSize + Style.Zoom * zoom;
         return new(Center.X - size / 2, Center.Y - size / 2, size, size);
     }
 }
 
 internal sealed class Layout
 {
-    // Reserve room for the 80 px icon and its 56 px neighbour even during a crossfade.
-    internal const double Step = 70, Padding = 12, Icon = 50, Zoom = 30;
-    const double VerticalMargin = 2 * Padding + 34;
+    internal DockAppearance Style = DockAppearance.Default;
+    internal double Step => Style.Step;
+    double Padding => Style.Padding;
     internal const double LabelSpace = 265;
     internal int Rows, Columns, Capacity, First, Pages, Count;
     internal double Width, Height;
@@ -27,8 +27,10 @@ internal sealed class Layout
 
     internal void Measure(int total, double screenWidth, double screenHeight, int page)
     {
-        int limit = Math.Max(1, (int)Math.Floor((screenHeight - VerticalMargin) / Step));
-        int maxColumns = Math.Max(1, (int)((screenWidth - LabelSpace - 80) / Step));
+        double verticalMargin = 2 * Padding + 34;
+        double horizontalMargin = Math.Max(80, 2 * Padding + 12);
+        int limit = Math.Max(1, (int)Math.Floor((screenHeight - verticalMargin) / Step));
+        int maxColumns = Math.Max(1, (int)((screenWidth - LabelSpace - horizontalMargin) / Step));
         Capacity = maxColumns * limit;
         Pages = Math.Max(1, (total + Capacity - 1) / Capacity);
         First = Math.Clamp(page, 0, Pages - 1) * Capacity;
@@ -36,8 +38,8 @@ internal sealed class Layout
         Count = Math.Min(Count, Capacity);
         Rows = Math.Clamp(Count, 1, limit);
         Columns = Math.Max(1, (Count + Rows - 1) / Rows);
-        Width = Math.Min(screenWidth, LabelSpace + Math.Max(260, Step * (Pages > 1 ? maxColumns : Columns) + 80));
-        Height = Math.Min(screenHeight, Step * (Pages > 1 ? limit : Rows) + VerticalMargin);
+        Width = Math.Min(screenWidth, LabelSpace + Math.Max(260, Step * (Pages > 1 ? maxColumns : Columns) + horizontalMargin));
+        Height = Math.Min(screenHeight, Count == 0 ? 128 : Step * (Pages > 1 ? limit : Rows) + verticalMargin);
     }
 
     // Geometry changes only on layout, never during the hover animation.
@@ -54,7 +56,7 @@ internal sealed class Layout
         for (int i = 0; i < Count; i++) {
             double cx = Panel.Right - Padding - (i / Rows + .5) * Step;
             double cy = Panel.Top + Padding + (i % Rows + .5) * Step;
-            Cells.Add(new(First + i, new Point(cx, cy)));
+            Cells.Add(new(First + i, new Point(cx, cy), Style));
         }
     }
 
@@ -66,8 +68,10 @@ internal sealed class Layout
     {
         if (!Inside(p)) return -1;
         // Keep the current selection across tiny reversals at a slot boundary.
-        if (active >= First && active < First + Count && Cells[active - First].IconBox(1).Contains(p))
-            return active;
+        if (active >= First && active < First + Count) {
+            var delta = p - Cells[active - First].Center;
+            if (Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)) <= Step / 2 + Math.Min(5, Step * .1)) return active;
+        }
         int col = (int)Math.Floor((Panel.Right - Padding - p.X) / Step);
         int row = (int)Math.Floor((p.Y - Panel.Top - Padding) / Step);
         int i = col * Rows + row;

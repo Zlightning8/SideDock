@@ -12,10 +12,12 @@ namespace SideDock;
 internal static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SideDock.1.Show", out bool first);
-        if (!first) { signal.Set(); return; }
+        using var settingsSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SideDock.1.Settings");
+        bool edit = args.Contains("--settings");
+        if (!first) { (edit ? settingsSignal : signal).Set(); return; }
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         try {
             var library = new Library(Library.Home);
@@ -23,8 +25,12 @@ internal static class Program
             using var host = new DesktopHost(library, shelf);
             var waiter = ThreadPool.RegisterWaitForSingleObject(signal, (_,_) =>
                 app.Dispatcher.BeginInvoke(() => host.Show()), null, Timeout.Infinite, false);
+            var settingsWaiter = ThreadPool.RegisterWaitForSingleObject(settingsSignal, (_,_) =>
+                app.Dispatcher.BeginInvoke(() => host.OpenSettings()), null, Timeout.Infinite, false);
+            if (edit) app.Dispatcher.BeginInvoke(() => host.OpenSettings());
             app.Run();
             waiter.Unregister(null);
+            settingsWaiter.Unregister(null);
         } catch (Exception ex) {
             MessageBox.Show($"{ex.Message}\n\n配置位置\n{Path.Combine(Library.Home, "shortcuts.json")}\n" +
                 "如果配置损坏，可在退出后用同目录下的 .bak 副本恢复。", "侧边快捷栏", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -42,6 +48,7 @@ internal sealed class DesktopHost : IDisposable
     readonly Forms.ContextMenuStrip trayMenu = NewMenu();
     readonly Icon trayIcon;
     Forms.ContextMenuStrip? context;
+    internal SettingsWindow? Settings { get; private set; }
     bool modal;
     public DesktopHost(Library library, Shelf shelf)
     {
@@ -87,8 +94,41 @@ internal sealed class DesktopHost : IDisposable
     }
 
     internal void Show() => window.Reveal(3200);
+    internal void OpenSettings()
+    {
+        if (Settings != null) { Settings.Activate(); return; }
+        if (modal) return;
+        Try(() => {
+            var editor = new SettingsWindow(window.Screen, shelf.Appearance, window.Preview, value => {
+                var updated = shelf with { Appearance = value };
+                library.Save(updated);
+                shelf = updated;
+            });
+            Settings = editor;
+            var dock = window.Dock;
+            dock.PreviewHover = true;
+            if (shelf.Items.Count == 0) {
+                dock.Items = new[] { "notepad.exe", "Taskmgr.exe", "control.exe" }
+                    .Select(name => new Entry(Path.Combine(Environment.SystemDirectory, name))).ToArray();
+                window.Position();
+            }
+            editor.Closed += (_,_) => {
+                Settings = null;
+                if (window.Dispatcher.HasShutdownStarted || !window.IsVisible) return;
+                dock.PreviewHover = false;
+                dock.Items = shelf.Items;
+                dock.Appearance = shelf.Appearance;
+                icons.Trim(shelf.Items);
+                window.Position();
+                window.Reveal(900);
+            };
+            window.Reveal();
+            editor.Show();
+        });
+    }
     void Try(Action action)
     {
+        if (Settings != null) { Settings.Activate(); return; }
         if (modal) return;
         modal = window.Busy = true;
         try { action(); }
@@ -160,6 +200,7 @@ internal sealed class DesktopHost : IDisposable
             items.Add(new Forms.ToolStripSeparator());
         } else items.Add(Button("显示快捷栏", Show));
         items.Add(Button("添加快捷方式…", ChooseFiles));
+        items.Add(new Forms.ToolStripMenuItem("快捷栏设置…", null, (_,_) => OpenSettings()));
         var screens = new Forms.ToolStripMenuItem("固定屏幕");
         var primary = Button("跟随主屏幕", () => Apply(shelf with { MonitorId = null }));
         primary.Checked = shelf.MonitorId == null;

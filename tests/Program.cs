@@ -45,6 +45,7 @@ internal static class Program
             TestIconSizing();
             TestLayout();
             TestControl();
+            TestAppearance();
             TestDisplays();
             TestMenus();
             Console.WriteLine($"PASS {checks} checks");
@@ -142,7 +143,7 @@ internal static class Program
         Check(grid.Columns == 2 && top.IconBox(1).Width == 80, "two-column lens");
         foreach (int next in new[] { 1, grid.Rows }) {
             var other = grid.Cells[next];
-            Vector direction = (other.Center - top.Center) / Layout.Step;
+            Vector direction = (other.Center - top.Center) / grid.Step;
             Check(grid.Hit(top.Center + direction * 37, 0) == 0, "hover boundary jitter");
             Check(grid.Hit(top.Center + direction * 41, 0) == next, "hover boundary stuck");
             for (int frame = 0; frame <= 20; frame++) {
@@ -244,8 +245,10 @@ internal static class Program
         using var host = new DesktopHost(store,data);
         using var menu = new System.Windows.Forms.ContextMenuStrip();
         host.Build(menu,null);
+        Check(menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Any(x => x.Text=="快捷栏设置…"), "tray settings");
         host.Build(menu,new(0,item));
         var list = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
+        Check(list.Any(x => x.Text=="快捷栏设置…"), "item settings");
         Check(list.Any(x => x.Text=="属性…"), "missing properties");
         var sub = list.Single(x => x.Text=="固定屏幕");
         Check(sub.DropDownItems.Count == Desktop.Screens().Count+2, "pin choices");
@@ -254,6 +257,85 @@ internal static class Program
         host.Build(menu,new(0,item));
         menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text=="从快捷栏移除").PerformClick();
         Check(store.Load().Items.Count == 0 && File.Exists(item.Path),"remove reference");
+    }
+
+    static void TestAppearance()
+    {
+        var store = new Library(Path.Combine(Temp, "settings"));
+        var state = new Shelf(null, Enumerable.Range(1,25).Select(i => new Entry("Demo " + i)).ToList());
+        store.Save(state);
+        var oldJson = File.ReadAllText(store.FileName);
+        using var host = new DesktopHost(store,state);
+        host.OpenSettings();
+        var editor = host.Settings!;
+        Pump(340);
+        var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
+        var dock = window.Dock;
+        Check(window.IsVisible && window.Busy && dock.PreviewHover, "live preview not pinned");
+        var bitmap = new RenderTargetBitmap((int)editor.ActualWidth, (int)editor.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(editor);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create("artifacts/settings.png")) png.Save(stream);
+        var bounds = dock.PanelBounds;
+        byte Alpha(double x, double y)
+        {
+            dock.UpdateLayout();
+            var frame = new RenderTargetBitmap((int)dock.ActualWidth, (int)dock.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            frame.Render(dock);
+            var pixel = new byte[4];
+            frame.CopyPixels(new Int32Rect((int)x, (int)y, 1, 1), pixel, 4, 0);
+            return pixel[3];
+        }
+        editor.Transparency.Value = 0;
+        Pump(50);
+        Check(Alpha(bounds.Right - 5, bounds.Top + 47) > 220, "solid glass");
+        editor.Transparency.Value = 100;
+        editor.Scale.Value = 100;
+        Pump(50);
+        Check(Alpha(bounds.Right - 5, bounds.Top + 47) < 5, "transparent glass");
+        Check(Alpha(bounds.Right - 47, bounds.Top + 47) > 240, "background faded the icon");
+        Check(Alpha(bounds.Right - 47 + 32, bounds.Top + 117) < 15, "unmagnified preview");
+        editor.Scale.Value = 160;
+        Pump(50);
+        Check(Alpha(bounds.Right - 47 + 32, bounds.Top + 117) > 240, "live zoom preview");
+        editor.IconSize.Value = 64;
+        editor.Spacing.Value = 10;
+        editor.Scale.Value = 185;
+        editor.Transparency.Value = 78;
+        Pump(90);
+        var expected = new DockAppearance(64, 10, 1.85, 78);
+        Check(dock.Appearance == expected && bounds != dock.PanelBounds, "live appearance");
+        Check(File.ReadAllText(store.FileName) == oldJson, "preview wrote settings");
+        editor.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(70);
+        Check(!dock.PreviewHover && dock.Appearance == state.Appearance && dock.PanelBounds == bounds, "cancel preview");
+        host.OpenSettings();
+        editor = host.Settings!;
+        editor.IconSize.Value = 64;
+        editor.Spacing.Value = 10;
+        editor.Scale.Value = 185;
+        editor.Transparency.Value = 78;
+        editor.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(store.Load().Appearance == expected && store.Load().Items.SequenceEqual(state.Items), "settings persistence");
+        host.OpenSettings();
+        editor = host.Settings!;
+        Check(editor.Current == expected, "settings reopen");
+        editor.Defaults.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(dock.Appearance == DockAppearance.Default, "restore defaults");
+        editor.Close();
+        Check(dock.Appearance == expected && store.Load().Appearance == expected, "discard defaults");
+        foreach (var style in new DockAppearance[] { new(24,0,1,100),new(96,0,2,0),new(96,48,2,20) }) {
+            var layout = new Layout { Style = style };
+            layout.Measure(25, 1200, 970, 0);
+            layout.Arrange();
+            Check(layout.Step == style.IconSize + style.Spacing, "adjustable spacing");
+            foreach (var cell in layout.Cells) {
+                Check(layout.Panel.Contains(cell.IconBox(1)), "zoom clipped");
+                Check(cell.IconBox(1).Width == style.IconSize * style.HoverScale, "zoom factor");
+            }
+            Check(layout.Hit(layout.Cells[1].Center,0) == 1, "zoom captured neighbour");
+        }
     }
 
     static void TestDisplays()

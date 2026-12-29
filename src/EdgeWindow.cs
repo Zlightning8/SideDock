@@ -17,7 +17,8 @@ internal sealed class EdgeWindow : Window
     readonly DispatcherTimer displayDelay = new() { Interval = TimeSpan.FromMilliseconds(400) };
     internal Display Screen { get; private set; }
     internal string? Preferred { get; private set; }
-    internal bool Busy { get; set; }
+    bool busy;
+    internal bool Busy { get => busy || Dock.PreviewHover; set => busy = value; }
     double progress, from, target, started, insideAt, edgeAt = -1, holdUntil;
     bool closed;
 
@@ -34,6 +35,7 @@ internal sealed class EdgeWindow : Window
         Topmost = true;
         Width = Height = 1;
         Dock.Items = shelf.Items;
+        Dock.Appearance = shelf.Appearance;
         Dock.RenderTransform = slide;
         Content = Dock;
         Desktop.Prepare(this);
@@ -80,6 +82,15 @@ internal sealed class EdgeWindow : Window
         // A DPI change may have applied the system's suggested rectangle during SetWindowPos.
         Desktop.Position(this, left, top, w, h);
         slide.X = (1 - progress) * Width;
+    }
+
+    internal void Preview(DockAppearance appearance)
+    {
+        var previous = Dock.Appearance;
+        if (previous == appearance) return;
+        Dock.Appearance = appearance;
+        if (previous.IconSize != appearance.IconSize || previous.Spacing != appearance.Spacing ||
+            previous.HoverScale != appearance.HoverScale) Position();
     }
 
     internal void Reveal(int holdMs = 1800)

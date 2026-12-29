@@ -42,6 +42,24 @@ public sealed partial class QuickDock : FrameworkElement
         get => (IReadOnlyList<Entry>)GetValue(ItemsProperty);
         set => SetValue(ItemsProperty, value);
     }
+    public static readonly DependencyProperty AppearanceProperty = DependencyProperty.Register(
+        nameof(Appearance), typeof(DockAppearance), typeof(QuickDock),
+        new FrameworkPropertyMetadata(DockAppearance.Default, FrameworkPropertyMetadataOptions.AffectsMeasure,
+            (d,_) => ((QuickDock)d).Refresh(), (_,v) => (v as DockAppearance ?? DockAppearance.Default).Normalize()));
+    public DockAppearance Appearance {
+        get => (DockAppearance)GetValue(AppearanceProperty);
+        set => SetValue(AppearanceProperty, value);
+    }
+
+    bool preview;
+    public bool PreviewHover {
+        get => preview;
+        set {
+            if (preview == value) return;
+            preview = value;
+            ResetInteraction();
+        }
+    }
 
     public Func<Entry, ImageSource?>? IconProvider { get; set; }
     public ImageSource? Skin { get; set; }
@@ -97,7 +115,7 @@ public sealed partial class QuickDock : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var model = new Layout();
+        var model = new Layout { Style = Appearance };
         model.Measure(Items.Count, double.IsInfinity(availableSize.Width) ? 1200 : availableSize.Width,
             double.IsInfinity(availableSize.Height) ? 900 : availableSize.Height, page);
         return new Size(model.Width, model.Height);
@@ -105,6 +123,7 @@ public sealed partial class QuickDock : FrameworkElement
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (!dirty && finalSize == RenderSize) return finalSize;
+        layout.Style = Appearance;
         layout.Measure(Items.Count, finalSize.Width, finalSize.Height, page);
         layout.Width = finalSize.Width;
         layout.Height = finalSize.Height;
@@ -156,6 +175,7 @@ public sealed partial class QuickDock : FrameworkElement
     }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        if (preview) return;
         down = pointer = e.GetPosition(this);
         if (Items.Count == 0 && layout.Inside(down)) {
             AddRequested?.Invoke(this, EventArgs.Empty);
@@ -203,6 +223,7 @@ public sealed partial class QuickDock : FrameworkElement
 
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     {
+        if (preview) return;
         if (pressed >= 0) { ResetInteraction(); return; }
         int i = layout.Hit(e.GetPosition(this), hover);
         ContextRequested?.Invoke(this, new(i, i >= 0 && i < Items.Count ? Items[i] : null));
@@ -222,7 +243,7 @@ public sealed partial class QuickDock : FrameworkElement
     protected override void OnDragOver(DragEventArgs e)
     {
         var p = e.GetPosition(this);
-        incoming = e.Data.GetDataPresent(DataFormats.FileDrop) && layout.Inside(p) &&
+        incoming = !preview && e.Data.GetDataPresent(DataFormats.FileDrop) && layout.Inside(p) &&
             (e.AllowedEffects & (DragDropEffects.Link | DragDropEffects.Copy)) != 0;
         e.Effects = !incoming ? DragDropEffects.None :
             e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.Copy;
