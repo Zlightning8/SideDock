@@ -92,7 +92,6 @@ public sealed partial class QuickDock : FrameworkElement
         frames.Stop();
         Array.Clear(zooms);
         zoomStart = bounceStart = -1000;
-        layout.Arrange(zooms);
         InvalidateVisual();
     }
 
@@ -109,6 +108,7 @@ public sealed partial class QuickDock : FrameworkElement
         layout.Measure(Items.Count, finalSize.Width, finalSize.Height, page);
         layout.Width = finalSize.Width;
         layout.Height = finalSize.Height;
+        layout.Arrange();
         page = layout.Page;
         zooms = new double[layout.Count];
         startZooms = new double[layout.Count];
@@ -132,7 +132,6 @@ public sealed partial class QuickDock : FrameworkElement
         double mix = 1 - Math.Pow(1 - t, 3);
         for (int i = 0; i < zooms.Length; i++)
             zooms[i] = startZooms[i] * (1 - mix) + layout.Lens(i, hover) * mix;
-        layout.Arrange(zooms);
         if (now - bounceStart > 440) bouncing = -1;
         if (t >= 1 && bouncing == -1) frames.Stop();
         InvalidateVisual();
@@ -147,7 +146,7 @@ public sealed partial class QuickDock : FrameworkElement
     {
         pointer = p;
         if (pressed >= 0 && (pointer - down).Length > 6) dragging = true;
-        if (!dragging) FocusCell(layout.Hit(pointer));
+        if (!dragging) FocusCell(layout.Hit(pointer, hover));
         Cursor = dragging ? Cursors.SizeAll : hover >= 0 || Items.Count == 0 ? Cursors.Hand : null;
         if (dragging) InvalidateVisual();
     }
@@ -169,7 +168,7 @@ public sealed partial class QuickDock : FrameworkElement
     internal void BeginPress(Point p)
     {
         down = pointer = p;
-        pressed = layout.Hit(down);
+        pressed = layout.Hit(down, hover);
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -184,7 +183,7 @@ public sealed partial class QuickDock : FrameworkElement
         if (pressed < 0) return;
         int index = pressed;
         bool moved = dragging;
-        int target = layout.Hit(p);
+        int target = layout.Hit(p, moved ? -1 : pressed);
         pressed = -1;
         dragging = false;
         ReleaseMouseCapture();
@@ -205,7 +204,7 @@ public sealed partial class QuickDock : FrameworkElement
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     {
         if (pressed >= 0) { ResetInteraction(); return; }
-        int i = layout.Hit(e.GetPosition(this));
+        int i = layout.Hit(e.GetPosition(this), hover);
         ContextRequested?.Invoke(this, new(i, i >= 0 && i < Items.Count ? Items[i] : null));
     }
 

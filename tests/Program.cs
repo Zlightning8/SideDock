@@ -96,15 +96,35 @@ internal static class Program
                 layout.Measure(n, frame.Width, frame.Height, page);
                 Check(layout.First == first, "unstable page size");
                 var zoom = Enumerable.Range(0,layout.Count).Select(i => layout.Lens(i, first + 2)).ToArray();
-                layout.Arrange(zoom);
+                layout.Arrange();
                 Check(layout.Panel.Top >= 0 && layout.Panel.Left >= 0 && layout.Panel.Bottom <= frame.Height, "panel clipped");
                 foreach (var cell in layout.Cells) {
                     Check(layout.Hit(cell.Center) == seen++, "hit mismatch");
-                    Check(layout.Panel.Contains(cell.Box), "icon overflow");
+                    Check(layout.Panel.Contains(cell.IconBox(zoom[cell.Index - first])), "icon overflow");
                 }
                 if (page == layout.Pages-1) break;
             }
             Check(seen == n, "missing page");
+        }
+        var grid = new Layout();
+        grid.Measure(25, 2992, 1252, 0);
+        grid.Arrange();
+        var top = grid.Cells[0];
+        Check(grid.Columns == 2 && top.IconBox(1).Width == 80, "two-column lens");
+        foreach (int next in new[] { 1, grid.Rows }) {
+            var other = grid.Cells[next];
+            Vector direction = (other.Center - top.Center) / Layout.Step;
+            Check(grid.Hit(top.Center + direction * 37, 0) == 0, "hover boundary jitter");
+            Check(grid.Hit(top.Center + direction * 41, 0) == next, "hover boundary stuck");
+            for (int frame = 0; frame <= 20; frame++) {
+                double t = frame / 20d;
+                var boxes = grid.Cells.Select(c => c.IconBox(
+                    grid.Lens(c.Index, 0) * (1 - t) + grid.Lens(c.Index, next) * t)).ToArray();
+                for (int i = 0; i < boxes.Length; i++) {
+                    Check(grid.Panel.Contains(boxes[i]), "zoom overflow");
+                    Check(!boxes.Skip(i+1).Any(boxes[i].IntersectsWith), "icons overlap during zoom");
+                }
+            }
         }
     }
     static void TestControl()
@@ -118,9 +138,14 @@ internal static class Program
             canvas.Arrange(new Rect(0, 0, 580, 600));
             canvas.UpdateLayout();
         }
-        void Preview(string name) {
+        RenderTargetBitmap Render() {
+            canvas.UpdateLayout();
             var bitmap = new RenderTargetBitmap(580, 600, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(canvas);
+            return bitmap;
+        }
+        void Preview(string name) {
+            var bitmap = Render();
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bitmap));
             Directory.CreateDirectory("artifacts");
@@ -164,9 +189,21 @@ internal static class Program
         dock.ReleaseAt(new(0,0));
         Check(data.Count==11 && data[0].Name=="notepad","remove");
         SizeIt();
-        dock.FocusCell(2);
+        var panel = dock.PanelBounds;
+        var rim = new Int32Rect((int)panel.Left - 2, (int)panel.Top, 5, (int)panel.Height);
+        byte[] EdgePixels() {
+            byte[] pixels = new byte[rim.Width * rim.Height * 4];
+            Render().CopyPixels(rim, pixels, rim.Width * 4, 0);
+            return pixels;
+        }
+        var before = EdgePixels();
+        foreach (int i in new[] { 0, 1, 7, 10, 6, -1, 2 }) {
+            dock.FocusCell(i);
+            Pump(56);
+            Check(dock.PanelBounds == panel && before.SequenceEqual(EdgePixels()), $"moving glass edge at {i}: {panel} -> {dock.PanelBounds}");
+        }
         Pump(310);
-        Check(dock.PanelBounds.Width >= 162, "zoom");
+        Check(dock.PanelBounds == panel && before.SequenceEqual(EdgePixels()), "unstable glass after zoom");
         Preview("zoom");
     }
     static void TestMenus()

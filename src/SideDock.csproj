@@ -10,7 +10,7 @@
     <AssemblyName>SideDock</AssemblyName>
     <Product>侧边快捷栏</Product>
     <Description>桌面快捷图标</Description>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <!-- WPF initializes the STA before WinForms. PerMonitorV2 is set in the manifest. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <NuGetAudit>false</NuGetAudit>

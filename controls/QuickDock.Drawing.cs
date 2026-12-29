@@ -19,6 +19,14 @@ public sealed partial class QuickDock
         Coral = Paint(0xffcf433c), Bridge = Paint(0x01000000);
     static readonly Typeface Font = new(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
         FontWeights.SemiBold, FontStretches.Normal);
+    static readonly Brush Glow = CreateGlow();
+
+    static Brush CreateGlow()
+    {
+        var glow = new RadialGradientBrush(Color.FromArgb(155, 255, 255, 255), Colors.Transparent);
+        glow.Freeze();
+        return glow;
+    }
 
     FormattedText Text(string text, double size, Brush color, double width = 238) =>
         new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, size, color,
@@ -103,11 +111,12 @@ public sealed partial class QuickDock
         foreach (var cell in layout.Cells) {
             int i = cell.Index;
             if (i >= Items.Count) continue;
-            var box = cell.Box;
-            if (i == hover && !dragging) {
-                var light = box;
-                light.Inflate(3,3);
-                dc.DrawRoundedRectangle(Mist, new Pen(Border, .8), light, 12, 12);
+            double zoom = zooms[i - layout.First];
+            var box = cell.IconBox(zoom);
+            if (zoom > 0 && !dragging) {
+                dc.PushOpacity(zoom);
+                dc.DrawEllipse(Glow, null, cell.Center, 43, 43);
+                dc.Pop();
             }
             if (i == pressed && !dragging) box.Inflate(-3,-3);
             if (bouncing == i) {
@@ -118,15 +127,15 @@ public sealed partial class QuickDock
             DrawIcon(dc, Items[i], box);
             if (dragging && i == pressed) dc.Pop();
             if (incoming && (i == insertion || (i == Items.Count - 1 && insertion == Items.Count))) {
-                double y = i == insertion ? cell.Box.Top - 5 : cell.Box.Bottom + 5;
-                dc.DrawRoundedRectangle(Blue, null, new Rect(cell.Box.Left, y - 1.5, cell.Box.Width, 3), 1.5, 1.5);
+                double y = cell.Center.Y + (i == insertion ? -.5 : .5) * Layout.Step;
+                dc.DrawRoundedRectangle(Blue, null, new Rect(cell.Center.X - 25, y - 1.5, 50, 3), 1.5, 1.5);
             }
         }
 
         if (dragging && pressed >= 0 && pressed < Items.Count) {
             bool remove = !layout.Inside(pointer, 10);
             int target = layout.Hit(pointer);
-            if (target >= 0) dc.DrawRoundedRectangle(Mist, new Pen(Blue, 2), layout.Cells[target-layout.First].Box, 10, 10);
+            if (target >= 0) dc.DrawRoundedRectangle(Mist, new Pen(Blue, 2), layout.Cells[target-layout.First].IconBox(0), 10, 10);
             if (!remove) DrawIcon(dc, Items[pressed], new Rect(pointer.X - 28, pointer.Y - 28, 56, 56));
             else Hint(dc, "松开移除快捷方式", layout.Cells[pressed - layout.First].Center.Y, true);
         } else if (!incoming && hover >= layout.First && hover < layout.First + layout.Count && hover < Items.Count)
