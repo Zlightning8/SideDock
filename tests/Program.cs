@@ -42,6 +42,7 @@ internal static partial class Program
         Directory.CreateDirectory(Temp);
         try {
             TestLibrary();
+            TestShortcutLists();
             TestIconSizing();
             TestLayout();
             TestControl();
@@ -303,8 +304,16 @@ internal static partial class Program
         using var host = new DesktopHost(store,data);
         using var menu = new System.Windows.Forms.ContextMenuStrip();
         host.Build(menu,null);
+        void CheckListMenu()
+        {
+            var names = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Select(i => i.Text).ToArray();
+            Check(names.Contains("导入快捷方式列表…") && names.Contains("导出快捷方式列表…"), "shortcut list commands");
+            Check(!names.Any(n => n?.Contains("RocketDock") == true), "old RocketDock menu still visible");
+        }
+        CheckListMenu();
         Check(menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Any(x => x.Text=="快捷栏设置…"), "tray settings");
         host.Build(menu,new(0,item));
+        CheckListMenu();
         var list = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
         Check(list.Any(x => x.Text=="快捷栏设置…"), "item settings");
         Check(list.Any(x => x.Text=="属性…"), "missing properties");

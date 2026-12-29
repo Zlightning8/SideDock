@@ -5,6 +5,10 @@
     FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#192B43" Background="#F4F7FB"
     Topmost="True" UseLayoutRounding="True" WindowStartupLocation="Manual">
     <Window.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="DialogButtons.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <Style x:Key="Rail" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
@@ -55,28 +59,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="Button">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="MinWidth" Value="82"/>
-            <Setter Property="Foreground" Value="#344965"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#D5DEEA"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="7" Padding="10,0">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".82"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".66"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="ValueLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="#125BC4"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -87,6 +69,7 @@
             <Setter Property="Margin" Value="0,13"/>
             <Setter Property="Background" Value="#EDF1F6"/>
         </Style>
+      </ResourceDictionary>
     </Window.Resources>
     <DockPanel Margin="24,21,24,22">
         <Grid DockPanel.Dock="Top" Margin="0,0,0,16">

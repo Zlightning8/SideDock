@@ -9,3 +9,4 @@ artifacts/
 # Local shortcut paths and launch arguments
 shortcuts.json
 shortcuts.json.bak
+SideDock-快捷方式-*.json

@@ -175,14 +175,36 @@ internal sealed class DesktopHost : IDisposable
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "添加文件夹到快捷栏", Multiselect = true };
         if (dialog.ShowDialog() == true) Add(dialog.FolderNames, shelf.Items.Count);
     }
-    void Import()
+    void ExportList()
     {
-        var entries = Rocket.Read(Rocket.Ini);
-        var next = shelf.Insert(entries, shelf.Items.Count);
-        int count = next.Items.Count - shelf.Items.Count;
-        if (count == 0) { Notice("没有可新增的项目。"); return; }
-        if (MessageBox.Show($"从本机 RocketDock 添加 {count} 个项目？\n\n会保留启动参数和暂时失效的路径，跳过重复项。原配置不会更改。",
-            "导入快捷方式", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) Apply(next);
+        var dialog = new Microsoft.Win32.SaveFileDialog {
+            Title = "导出快捷方式列表", Filter = "SideDock 快捷方式列表 (*.json)|*.json",
+            FileName = $"SideDock-快捷方式-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            DefaultExt = ".json", OverwritePrompt = true
+        };
+        if (dialog.ShowDialog() != true) return;
+        library.ExportList(dialog.FileName, shelf);
+        Notice($"已导出 {shelf.Items.Count} 个项目。文件可能含有启动参数，请妥善保管。");
+    }
+    void ChooseList()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog {
+            Title = "导入快捷方式列表",
+            Filter = "SideDock 列表或配置备份 (*.json;*.bak)|*.json;*.bak|RocketDock 配置 (*.ini)|*.ini"
+        };
+        if (dialog.ShowDialog() == true) ImportList(dialog.FileName);
+    }
+    internal void ImportList(string path)
+    {
+        var entries = Library.ReadList(path);
+        if (entries.Count == 0) { Notice("列表为空，已保留当前快捷方式。"); return; }
+        var replacement = (shelf with { Items = [] }).Insert(entries, 0);
+        if (replacement.Items.SequenceEqual(shelf.Items)) { Notice("列表与当前快捷方式相同。"); return; }
+        var merged = shelf.Insert(replacement.Items, shelf.Items.Count);
+        int current = shelf.Items.Count;
+        var dialog = new ImportWindow(window.Screen, path, replacement.Items, current, merged.Items.Skip(current));
+        if (dialog.ShowDialog() != true) return;
+        Apply(dialog.Replace.IsChecked == true ? replacement : merged);
     }
 
     static Forms.ContextMenuStrip NewMenu() => new() {
@@ -229,7 +251,9 @@ internal sealed class DesktopHost : IDisposable
         if (shelf.MonitorId != null && !all.Any(s => s.Id.Equals(shelf.MonitorId, StringComparison.OrdinalIgnoreCase)))
             screens.DropDownItems.Add(new Forms.ToolStripMenuItem("已选屏幕离线，暂用主屏") { Enabled = false });
         items.Add(screens);
-        if (File.Exists(Rocket.Ini)) items.Add(Button("从 RocketDock 导入…", Import));
+        items.Add(new Forms.ToolStripSeparator());
+        items.Add(Button("导入快捷方式列表…", ChooseList));
+        items.Add(Button("导出快捷方式列表…", ExportList));
         items.Add(Button("打开配置文件夹", () => Shell.Reveal(library.FileName)));
         items.Add(new Forms.ToolStripSeparator());
         items.Add(Button("退出快捷栏", () => Application.Current.Shutdown()));

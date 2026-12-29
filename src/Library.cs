@@ -11,13 +11,18 @@ namespace SideDock;
 
 internal sealed record Shelf(string? MonitorId, List<Entry> Items)
 {
+    static readonly IEqualityComparer<Entry> Target = EqualityComparer<Entry>.Create(
+        (a, b) => a!.SameTarget(b!),
+        item => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(item.Path), item.Arguments ?? ""));
+
     public DockAppearance Appearance { get; init; } = DockAppearance.Default;
     public Shelf Insert(IEnumerable<Entry> additions, int index)
     {
         var items = Items.ToList();
+        var seen = new HashSet<Entry>(Items, Target);
         index = Math.Clamp(index, 0, items.Count);
         foreach (var item in additions)
-            if (!items.Any(item.SameTarget)) items.Insert(index++, item);
+            if (seen.Add(item)) items.Insert(index++, item);
         return this with { Items = items };
     }
 
@@ -58,11 +63,55 @@ internal sealed class Library(string folder)
     internal void Save(Shelf shelf)
     {
         Directory.CreateDirectory(folder);
-        var temp = FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        WriteJson(FileName, shelf, FileName + ".bak");
+    }
+
+    // The same Items envelope also lets us read old shortcuts.json files without
+    // applying their display or appearance settings.
+    sealed record ShortcutList(List<Entry> Items);
+
+    internal void ExportList(string path, Shelf shelf)
+    {
+        path = Path.GetFullPath(path);
+        if (path.Equals(Path.GetFullPath(FileName), StringComparison.OrdinalIgnoreCase) ||
+            path.Equals(Path.GetFullPath(FileName) + ".bak", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("请另选文件名，避免覆盖正在使用的配置或备份。");
+        if (!Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("请使用 .json 扩展名保存快捷方式列表。");
+        WriteJson(path, new ShortcutList(shelf.Items));
+    }
+
+    internal static List<Entry> ReadList(string path)
+    {
+        List<Entry>? entries;
+        if (Path.GetExtension(path).Equals(".ini", StringComparison.OrdinalIgnoreCase)) {
+            entries = Rocket.Read(path);
+        } else {
+            try {
+                using var stream = File.OpenRead(path);
+                entries = JsonSerializer.Deserialize<ShortcutList>(stream, Options)?.Items;
+            } catch (JsonException ex) {
+                throw new InvalidDataException($"无法读取快捷方式列表，请检查 JSON 格式（第 {ex.LineNumber + 1} 行）。", ex);
+            }
+        }
+        if (entries == null) throw new InvalidDataException("文件中缺少快捷方式列表（Items）。");
+        var invalid = Path.GetInvalidPathChars();
+        for (int i = 0; i < entries.Count; i++) {
+            var entry = entries[i];
+            if (string.IsNullOrWhiteSpace(entry?.Path) || !Path.IsPathFullyQualified(entry.Path) ||
+                entry.Path.IndexOfAny(invalid) >= 0)
+                throw new InvalidDataException($"第 {i + 1} 个项目缺少有效的绝对路径，未导入任何项目。");
+        }
+        return entries;
+    }
+
+    static void WriteJson<T>(string path, T data, string? backup = null)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try {
-            File.WriteAllText(temp, JsonSerializer.Serialize(shelf, Options));
-            if (File.Exists(FileName)) File.Replace(temp, FileName, FileName + ".bak");
-            else File.Move(temp, FileName);
+            using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, data, Options);
+            if (File.Exists(path)) File.Replace(temp, path, backup);
+            else File.Move(temp, path);
         } finally {
             if (File.Exists(temp)) File.Delete(temp);
         }
