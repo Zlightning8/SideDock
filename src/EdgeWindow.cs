@@ -11,6 +11,8 @@ namespace SideDock;
 internal sealed class EdgeWindow : Window
 {
     internal readonly QuickDock Dock = new();
+    internal FolderBrowser Folders { get; }
+    internal Action<Entry> OpenItem { get; set; } = Shell.Open;
     readonly TranslateTransform slide = new();
     readonly DispatcherTimer timer = new(DispatcherPriority.Background);
     readonly Stopwatch watch = Stopwatch.StartNew();
@@ -24,6 +26,7 @@ internal sealed class EdgeWindow : Window
 
     public EdgeWindow(Shelf shelf)
     {
+        Folders = new(this);
         Preferred = shelf.MonitorId;
         Screen = Display.Select(Desktop.Screens(), Preferred);
         Title = "侧边快捷栏";
@@ -69,6 +72,7 @@ internal sealed class EdgeWindow : Window
 
     internal void Position()
     {
+        Folders.Dismiss();
         var work = Screen.Work;
         double dpi = Screen.Dpi;
         Dock.Measure(new Size(work.Width / dpi * .87, work.Height / dpi * .9));
@@ -126,6 +130,8 @@ internal sealed class EdgeWindow : Window
             Reveal(480);
 
         if (!IsVisible) return;
+        if (Busy || Dock.IsInteracting || progress < 1 || target == 0) Folders.Dismiss();
+        else if (Folders.Track(cursor, now, Desktop.Cancel)) insideAt = now;
         var local = PointFromScreen(cursor);
         bool corridor = Screen.Bounds.Contains(cursor) && cursor.X >= Screen.Work.Right - 22 * Screen.Dpi;
         if (Busy || Dock.IsInteracting || corridor || Dock.ContainsPointer(local, 6)) {

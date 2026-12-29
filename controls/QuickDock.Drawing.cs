@@ -151,7 +151,7 @@ public sealed partial class QuickDock
             double drag = Appearance.IconSize + 6;
             if (!remove) DrawIcon(dc, Items[pressed], new Rect(pointer.X - drag / 2, pointer.Y - drag / 2, drag, drag));
             else Hint(dc, "松开移除快捷方式", layout.Cells[pressed - layout.First].Center.Y, true);
-        } else if (!incoming && hover >= layout.First && hover < layout.First + layout.Count && hover < Items.Count)
+        } else if (!SuppressHint && !incoming && hover >= layout.First && hover < layout.First + layout.Count && hover < Items.Count)
             Hint(dc, Items[hover].Name, layout.Cells[hover - layout.First].Center.Y);
         if (layout.Pages > 1)
             Hint(dc, $"滚轮翻页   {page + 1} / {layout.Pages}", panel.Bottom + 29);

@@ -66,6 +66,15 @@ public sealed partial class QuickDock : FrameworkElement
     public Rect PanelBounds => layout.Panel;
     public bool IsInteracting => pressed >= 0 || incoming;
     public bool ContainsPointer(Point local, double margin = 0) => layout.Inside(local, margin);
+    public int ItemAt(Point local) => dirty ? -1 : layout.Hit(local, hover);
+    public Point? ItemCenter(int index) => !dirty && index >= layout.First && index < layout.First + layout.Count
+        ? layout.Cells[index - layout.First].Center : null;
+
+    bool suppressHint;
+    public bool SuppressHint {
+        get => suppressHint;
+        set { if (suppressHint != value) { suppressHint = value; InvalidateVisual(); } }
+    }
 
     readonly Layout layout = new();
     readonly DispatcherTimer frames;

@@ -55,12 +55,13 @@ internal sealed class DesktopHost : IDisposable
         this.library = library;
         this.shelf = shelf;
         window = new(shelf);
+        window.OpenItem = item => Try(() => Shell.Open(item));
         var dock = window.Dock;
         icons = new(window.Dispatcher, dock.InvalidateVisual);
         icons.Start();
         dock.IconProvider = icons.Get;
         dock.Skin = ReadSkin();
-        dock.LaunchRequested += (_,e) => Try(() => Shell.Open(e.Item!));
+        dock.LaunchRequested += (_,e) => window.OpenItem(e.Item!);
         dock.ContextRequested += (_,e) => MenuAtCursor(e);
         dock.FilesDropped += (_,e) => Try(() => Add(e.Paths.ToArray(), e.Index));
         dock.MoveRequested += (_,e) => Try(() => Apply(this.shelf.Move(e.Source, e.Destination)));
@@ -149,7 +150,8 @@ internal sealed class DesktopHost : IDisposable
     }
     void Add(string[] paths, int index)
     {
-        var next = shelf.Insert(paths.Where(Path.IsPathFullyQualified).Select(p => new Entry(p)), index);
+        var next = shelf.Insert(paths.Where(Path.IsPathFullyQualified).Select(p =>
+            new Entry(p, Path.HasExtension(p) && Directory.Exists(p) ? FolderCatalog.NameOf(p) : null)), index);
         if (next.Items.Count > shelf.Items.Count) Apply(next);
         else Notice("快捷栏中已存在这些项目。");
     }
@@ -161,6 +163,11 @@ internal sealed class DesktopHost : IDisposable
             Filter = "应用与快捷方式|*.exe;*.lnk;*.url;*.appref-ms|所有文件|*.*"
         };
         if (dialog.ShowDialog() == true) Add(dialog.FileNames, shelf.Items.Count);
+    }
+    void ChooseFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "添加文件夹到快捷栏", Multiselect = true };
+        if (dialog.ShowDialog() == true) Add(dialog.FolderNames, shelf.Items.Count);
     }
     void Import()
     {
@@ -200,6 +207,7 @@ internal sealed class DesktopHost : IDisposable
             items.Add(new Forms.ToolStripSeparator());
         } else items.Add(Button("显示快捷栏", Show));
         items.Add(Button("添加快捷方式…", ChooseFiles));
+        items.Add(Button("添加文件夹…", ChooseFolder));
         items.Add(new Forms.ToolStripMenuItem("快捷栏设置…", null, (_,_) => OpenSettings()));
         var screens = new Forms.ToolStripMenuItem("固定屏幕");
         var primary = Button("跟随主屏幕", () => Apply(shelf with { MonitorId = null }));

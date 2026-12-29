@@ -12,7 +12,7 @@ using SideDock.Controls;
 
 namespace SideDock.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     static readonly string Temp = Path.Combine(Path.GetTempPath(), "SideDock-test-" + Guid.NewGuid().ToString("N"));
     static int checks;
@@ -45,6 +45,7 @@ internal static class Program
             TestIconSizing();
             TestLayout();
             TestControl();
+            TestFolders();
             TestAppearance();
             TestDisplays();
             TestMenus();
