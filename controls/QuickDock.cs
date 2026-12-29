@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace SideDock.Controls;
+
+public sealed class DockItemEventArgs(int index, Entry? item) : EventArgs
+{
+    public int Index { get; } = index;
+    public Entry? Item { get; } = item;
+}
+public sealed class DockMoveEventArgs(int source, int? destination) : EventArgs
+{
+    public int Source { get; } = source;
+    // Null indicates removal. The destination is the final zero-based index.
+    public int? Destination { get; } = destination;
+}
+public sealed class DockFilesEventArgs(string[] paths, int index) : EventArgs
+{
+    public IReadOnlyList<string> Paths { get; } = paths;
+    public int Index { get; } = index;
+}
+
+/// <summary>A right-aligned WPF launcher surface. The host owns the item list and all side effects.</summary>
+public sealed partial class QuickDock : FrameworkElement
+{
+    public event EventHandler<DockItemEventArgs>? LaunchRequested;
+    public event EventHandler<DockItemEventArgs>? ContextRequested;
+    public event EventHandler<DockMoveEventArgs>? MoveRequested;
+    public event EventHandler<DockFilesEventArgs>? FilesDropped;
+    public event EventHandler? AddRequested;
+    public static readonly DependencyProperty ItemsProperty = DependencyProperty.Register(
+        nameof(Items), typeof(IReadOnlyList<Entry>), typeof(QuickDock),
+        new FrameworkPropertyMetadata(Array.Empty<Entry>(), FrameworkPropertyMetadataOptions.AffectsMeasure,
+            (d,e) => ((QuickDock)d).Watch(e.OldValue, e.NewValue)), value => value != null);
+    public IReadOnlyList<Entry> Items {
+        get => (IReadOnlyList<Entry>)GetValue(ItemsProperty);
+        set => SetValue(ItemsProperty, value);
+    }
+
+    public Func<Entry, ImageSource?>? IconProvider { get; set; }
+    public ImageSource? Skin { get; set; }
+    public Rect PanelBounds => layout.Panel;
+    public bool IsInteracting => pressed >= 0 || incoming;
+    public bool ContainsPointer(Point local, double margin = 0) => layout.Inside(local, margin);
+
+    readonly Layout layout = new();
+    readonly DispatcherTimer frames;
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    double[] zooms = [], startZooms = [];
+    long zoomStart = -1000, bounceStart = -1000;
+    int hover = -1, pressed = -1, bouncing = -1, insertion = -1, page;
+    Point down, pointer;
+    bool dragging, incoming, dirty = true;
+
+    public QuickDock()
+    {
+        AllowDrop = true;
+        ClipToBounds = true;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        frames = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
+        frames.Tick += (_,_) => Animate();
+        IsVisibleChanged += (_,_) => { if (!IsVisible) ResetInteraction(); };
+    }
+
+    void Watch(object old, object current)
+    {
+        if (old is INotifyCollectionChanged a) CollectionChangedEventManager.RemoveHandler(a, Changed);
+        if (current is INotifyCollectionChanged b) CollectionChangedEventManager.AddHandler(b, Changed);
+        Refresh();
+    }
+    void Changed(object? sender, NotifyCollectionChangedEventArgs e) => Refresh();
+    public void Refresh()
+    {
+        ResetInteraction();
+        dirty = true;
+        InvalidateMeasure();
+        InvalidateArrange();
+        InvalidateVisual();
+    }
+    public void ResetInteraction()
+    {
+        pressed = hover = bouncing = insertion = -1;
+        incoming = dragging = false;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        Cursor = null;
+        frames.Stop();
+        Array.Clear(zooms);
+        zoomStart = bounceStart = -1000;
+        layout.Arrange(zooms);
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var model = new Layout();
+        model.Measure(Items.Count, double.IsInfinity(availableSize.Width) ? 1200 : availableSize.Width,
+            double.IsInfinity(availableSize.Height) ? 900 : availableSize.Height, page);
+        return new Size(model.Width, model.Height);
+    }
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (!dirty && finalSize == RenderSize) return finalSize;
+        layout.Measure(Items.Count, finalSize.Width, finalSize.Height, page);
+        layout.Width = finalSize.Width;
+        layout.Height = finalSize.Height;
+        page = layout.Page;
+        zooms = new double[layout.Count];
+        startZooms = new double[layout.Count];
+        dirty = false;
+        ResetInteraction();
+        return finalSize;
+    }
+    internal void FocusCell(int next)
+    {
+        if (next == hover) return;
+        hover = next;
+        zooms.CopyTo(startZooms, 0);
+        zoomStart = clock.ElapsedMilliseconds;
+        frames.Start();
+        InvalidateVisual();
+    }
+    void Animate()
+    {
+        long now = clock.ElapsedMilliseconds;
+        double t = Math.Clamp((now - zoomStart) / 200d, 0, 1);
+        double mix = 1 - Math.Pow(1 - t, 3);
+        for (int i = 0; i < zooms.Length; i++)
+            zooms[i] = startZooms[i] * (1 - mix) + layout.Lens(i, hover) * mix;
+        layout.Arrange(zooms);
+        if (now - bounceStart > 440) bouncing = -1;
+        if (t >= 1 && bouncing == -1) frames.Stop();
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        UpdatePointer(e.GetPosition(this));
+    }
+
+    internal void UpdatePointer(Point p)
+    {
+        pointer = p;
+        if (pressed >= 0 && (pointer - down).Length > 6) dragging = true;
+        if (!dragging) FocusCell(layout.Hit(pointer));
+        Cursor = dragging ? Cursors.SizeAll : hover >= 0 || Items.Count == 0 ? Cursors.Hand : null;
+        if (dragging) InvalidateVisual();
+    }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        if (pressed < 0) FocusCell(-1);
+    }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        down = pointer = e.GetPosition(this);
+        if (Items.Count == 0 && layout.Inside(down)) {
+            AddRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        BeginPress(down);
+        if (pressed >= 0 && !CaptureMouse()) pressed = -1;
+        InvalidateVisual();
+    }
+    internal void BeginPress(Point p)
+    {
+        down = pointer = p;
+        pressed = layout.Hit(down);
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        if (pressed >= 0) ResetInteraction();
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => ReleaseAt(e.GetPosition(this));
+
+    internal void ReleaseAt(Point p)
+    {
+        if (pressed < 0) return;
+        int index = pressed;
+        bool moved = dragging;
+        int target = layout.Hit(p);
+        pressed = -1;
+        dragging = false;
+        ReleaseMouseCapture();
+        Cursor = null;
+        FocusCell(target);
+        InvalidateVisual();
+        if (moved) {
+            if (!layout.Inside(p, 10)) MoveRequested?.Invoke(this, new(index, null));
+            else if (target >= 0 && target != index) MoveRequested?.Invoke(this, new(index, target));
+        } else if (target == index && index < Items.Count) {
+            bouncing = index;
+            bounceStart = clock.ElapsedMilliseconds;
+            frames.Start();
+            LaunchRequested?.Invoke(this, new(index, Items[index]));
+        }
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        if (pressed >= 0) { ResetInteraction(); return; }
+        int i = layout.Hit(e.GetPosition(this));
+        ContextRequested?.Invoke(this, new(i, i >= 0 && i < Items.Count ? Items[i] : null));
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        if (layout.Pages < 2 || pressed >= 0) return;
+        page = Math.Clamp(page - Math.Sign(e.Delta), 0, layout.Pages - 1);
+        Refresh();
+        e.Handled = true;
+    }
+
+    internal void DropFiles(string[] paths, int index) => FilesDropped?.Invoke(this, new(paths, index));
+
+    protected override void OnDragEnter(DragEventArgs e) => OnDragOver(e);
+    protected override void OnDragOver(DragEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        incoming = e.Data.GetDataPresent(DataFormats.FileDrop) && layout.Inside(p) &&
+            (e.AllowedEffects & (DragDropEffects.Link | DragDropEffects.Copy)) != 0;
+        e.Effects = !incoming ? DragDropEffects.None :
+            e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.Copy;
+        insertion = incoming ? layout.Hit(p) : -1;
+        if (insertion >= 0 && p.Y >= layout.Cells[insertion - layout.First].Center.Y) insertion++;
+        e.Handled = true;
+        InvalidateVisual();
+    }
+    protected override void OnDragLeave(DragEventArgs e)
+    {
+        insertion = -1;
+        incoming = false;
+        InvalidateVisual();
+    }
+    protected override void OnDrop(DragEventArgs e)
+    {
+        OnDragOver(e);
+        int index = insertion < 0 ? Items.Count : insertion;
+        bool accepted = incoming;
+        OnDragLeave(e);
+        if (accepted && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+            DropFiles(files, index);
+    }
+}

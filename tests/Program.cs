@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using SideDock.Controls;
+
+namespace SideDock.Tests;
+
+internal static class Program
+{
+    static readonly string Temp = Path.Combine(Path.GetTempPath(), "SideDock-test-" + Guid.NewGuid().ToString("N"));
+    static int checks;
+    static void Check(bool ok, string message)
+    {
+        if (!ok) throw new Exception(message);
+        checks++;
+    }
+    static void Pump(int ms)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        timer.Tick += (_,_) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args is ["--probe", string id] && Guid.TryParseExact(id,"N",out _)) {
+            string path = Path.Combine(Path.GetTempPath(),"SideDock-test-" + id);
+            if (Directory.Exists(path)) File.WriteAllText(Path.Combine(path,"launched"), "ok");
+            return 0;
+        }
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Directory.CreateDirectory(Temp);
+        try {
+            TestLibrary();
+            TestLayout();
+            TestControl();
+            TestDisplays();
+            TestMenus();
+            Console.WriteLine($"PASS {checks} checks");
+            return 0;
+        } catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+        finally { app.Shutdown(); Directory.Delete(Temp, true); }
+    }
+    static void TestLibrary()
+    {
+        var store = new Library(Temp);
+        var empty = store.Load();
+        Check(empty.Items.Count == 0, "first boot");
+        var shelf = empty.Insert([new(@"D:\中文\启动.lnk"), new(@"d:\中文\启动.lnk"), new(@"D:\abc.exe")], 0);
+        Check(shelf.Items.Count == 2, "dedup");
+        store.Save(shelf with { MonitorId = "panel-A" });
+        var loaded = store.Load();
+        Check(loaded.MonitorId == "panel-A" && loaded.Items.SequenceEqual(shelf.Items), "persistence");
+        var moved = loaded.Move(0,1);
+        Check(moved.Items[1].Name == "启动" && loaded.Items[1].Name == "abc", "sort");
+        store.Save(moved.Move(1,null));
+        Check(store.Load().Items.Count == 1 && File.Exists(store.FileName + ".bak"), "backup");
+        File.WriteAllText(store.FileName, "{");
+        try { store.Load(); throw new Exception("overwrote invalid JSON"); }
+        catch (System.Text.Json.JsonException) { Check(File.ReadAllText(store.FileName) == "{", "invalid config"); }
+        if (File.Exists(Rocket.Ini)) Console.WriteLine($"Readable RocketDock commands: {Rocket.Read(Rocket.Ini).Count}");
+        var shortcut = Path.Combine(Temp, "测试.lnk");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        dynamic link = shell.CreateShortcut(shortcut);
+        link.TargetPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        link.Save();
+        Check(Shell.LinkTarget(shortcut) == link.TargetPath, "lnk destination");
+        Check(Shell.ReadIcon(new(shortcut)) != null, "lnk image");
+        link.TargetPath = Environment.ProcessPath!;
+        link.Arguments = "--probe " + Temp[^32..];
+        link.WindowStyle = 7;
+        link.Save();
+        Shell.Open(new(shortcut));
+        Check(System.Threading.SpinWait.SpinUntil(() => File.Exists(Path.Combine(Temp, "launched")), 6000), "shell launch");
+    }
+    static void TestLayout()
+    {
+        foreach (var size in new Size[] { new(1080, 920), new(2700, 1252), new(1000, 2200), new(768, 430) })
+        foreach (int n in new[] { 0, 1, 9, 25, 50, 399, 800 }) {
+            var layout = new Layout();
+            int seen = 0;
+            for (int page = 0; ; page++) {
+                layout.Measure(n, size.Width, size.Height, page);
+                int first = layout.First;
+                var frame = new Size(layout.Width, layout.Height);
+                layout.Measure(n, frame.Width, frame.Height, page);
+                Check(layout.First == first, "unstable page size");
+                var zoom = Enumerable.Range(0,layout.Count).Select(i => layout.Lens(i, first + 2)).ToArray();
+                layout.Arrange(zoom);
+                Check(layout.Panel.Top >= 0 && layout.Panel.Left >= 0 && layout.Panel.Bottom <= frame.Height, "panel clipped");
+                foreach (var cell in layout.Cells) {
+                    Check(layout.Hit(cell.Center) == seen++, "hit mismatch");
+                    Check(layout.Panel.Contains(cell.Box), "icon overflow");
+                }
+                if (page == layout.Pages-1) break;
+            }
+            Check(seen == n, "missing page");
+        }
+    }
+    static void TestControl()
+    {
+        var data = new ObservableCollection<Entry>();
+        var dock = new QuickDock { Items = data, Skin = DesktopHost.ReadSkin() };
+        var canvas = new Grid { Background = new LinearGradientBrush(Color.FromRgb(39, 74, 126), Color.FromRgb(107, 173, 183), 55) };
+        canvas.Children.Add(dock);
+        void SizeIt() {
+            canvas.Measure(new Size(580, 600));
+            canvas.Arrange(new Rect(0, 0, 580, 600));
+            canvas.UpdateLayout();
+        }
+        void Preview(string name) {
+            var bitmap = new RenderTargetBitmap(580, 600, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(canvas);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            Directory.CreateDirectory("artifacts");
+            using var stream = File.Create("artifacts/" + name + ".png");
+            png.Save(stream);
+        }
+        SizeIt();
+        Preview("empty");
+        int launch = 0;
+        dock.LaunchRequested += (_,e) => launch++;
+        dock.FilesDropped += (_,e) => { int i=e.Index; foreach (var p in e.Paths) data.Insert(i++,new(p)); };
+        dock.MoveRequested += (_,e) => {
+            if (e.Destination is int i) data.Move(e.Source,i); else data.RemoveAt(e.Source);
+        };
+        string[] apps = ["notepad.exe", "mspaint.exe", "cmd.exe", "mmc.exe", "calc.exe", "control.exe",
+            "Taskmgr.exe", "charmap.exe", "regedt32.exe", "mstsc.exe", "cleanmgr.exe", "winver.exe"];
+        var files = apps.Select(x => Path.Combine(Environment.SystemDirectory,x)).ToArray();
+        var payload = new DataObject(DataFormats.FileDrop,files);
+        // WPF exposes no public constructor for the OLE drop event.
+        var ctor = typeof(DragEventArgs).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Single(c => c.GetParameters().Length==5);
+        var drop = (DragEventArgs)ctor.Invoke([payload, DragDropKeyStates.None, DragDropEffects.All | DragDropEffects.Link, dock, new Point(510,300)]);
+        drop.RoutedEvent = DragDrop.DropEvent;
+        dock.RaiseEvent(drop);
+        Check(drop.Effects==DragDropEffects.Link && data.Count==files.Length, "non-destructive WPF drop");
+        var cache = data.ToDictionary(i=>i, Shell.ReadIcon);
+        dock.IconProvider = entry => cache[entry];
+        SizeIt();
+        Check(dock.PanelBounds.Width > 120, "second column");
+        Point p = new(dock.PanelBounds.Right-36,dock.PanelBounds.Top+36);
+        dock.BeginPress(p);
+        dock.ReleaseAt(p);
+        Check(launch==1, "launch");
+        dock.BeginPress(p);
+        dock.UpdatePointer(new(p.X,p.Y+60));
+        dock.ReleaseAt(new(p.X,p.Y+60));
+        Check(data[1].Name=="notepad","reorder");
+        SizeIt();
+        dock.BeginPress(p);
+        dock.UpdatePointer(new(0,0));
+        dock.ReleaseAt(new(0,0));
+        Check(data.Count==11 && data[0].Name=="notepad","remove");
+        SizeIt();
+        dock.FocusCell(2);
+        Pump(310);
+        Check(dock.PanelBounds.Width >= 162, "zoom");
+        Preview("zoom");
+    }
+    static void TestMenus()
+    {
+        var store = new Library(Path.Combine(Temp,"menu"));
+        var item = new Entry(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        var data = new Shelf(null, [item]);
+        store.Save(data);
+        using var host = new DesktopHost(store,data);
+        using var menu = new System.Windows.Forms.ContextMenuStrip();
+        host.Build(menu,null);
+        host.Build(menu,new(0,item));
+        var list = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
+        Check(list.Any(x => x.Text=="属性…"), "missing properties");
+        var sub = list.Single(x => x.Text=="固定屏幕");
+        Check(sub.DropDownItems.Count == Desktop.Screens().Count+2, "pin choices");
+        sub.DropDownItems[2].PerformClick();
+        Check(store.Load().MonitorId==Desktop.Screens()[0].Id, "pin save");
+        host.Build(menu,new(0,item));
+        menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text=="从快捷栏移除").PerformClick();
+        Check(store.Load().Items.Count == 0 && File.Exists(item.Path),"remove reference");
+    }
+
+    static void TestDisplays()
+    {
+        var all = Desktop.Screens();
+        Check(all.Count>0 && all.Select(s=>s.Id).Distinct().Count()==all.Count, "monitor IDs");
+        var primary = all.First(s=>s.Primary);
+        var other = primary with { Id="second", Primary=false };
+        Check(Display.Select([primary,other],"second")==other, "identical screens");
+        Check(Display.Select([primary],"second")==primary, "offline fallback");
+        var items = Enumerable.Range(1,25).Select(n=>new Entry($"Entry {n}")).ToList();
+        var edge = new EdgeWindow(new Shelf(null,items));
+        Check(!edge.IsVisible, "start hidden");
+        foreach(var s in all) {
+            edge.RefreshScreen(s.Id);
+            edge.Opacity = 0;
+            edge.Show();
+            edge.Position();
+            Pump(120);
+            var origin = edge.PointToScreen(new Point(0,0));
+            var corner = edge.PointToScreen(new Point(edge.ActualWidth,edge.ActualHeight));
+            Console.WriteLine($"{s.Label} DPI {s.Dpi} ({origin} - {corner}), work {s.Work} panel {edge.Dock.PanelBounds}");
+            Check(s.AtEdge(new(s.Right-1,s.Bounds.Top+30)), "right edge");
+            Check(!s.AtEdge(new(s.Right-30,s.Bounds.Top+30)), "outside edge");
+            Check(Math.Abs(corner.X-s.Work.Right)<2 && origin.Y>=s.Work.Top-1 && corner.Y<=s.Work.Bottom+1,"monitor pin");
+            edge.Hide();
+        }
+        edge.RefreshScreen(primary.Id);
+        var border = new Point(primary.Right - 1, primary.Work.Top + 40);
+        var away = new Point(primary.Work.Left + 20, primary.Work.Top + 40);
+        edge.Tick(away);
+        edge.Tick(border);
+        Pump(170);
+        edge.Tick(border);
+        Check(edge.IsVisible, "first frame hidden");
+        Pump(270);
+        edge.Tick(border);
+        Check(edge.IsVisible && edge.Opacity == 1, "edge reveal");
+        edge.Tick(away);
+        Pump(320);
+        edge.Tick(away);
+        Pump(280);
+        edge.Tick(away);
+        Check(!edge.IsVisible, "edge did not hide");
+        edge.Close();
+    }
+}

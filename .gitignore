@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+artifacts/
+.vs/
+*.user
+*.tmp
+
+# Local shortcut paths and launch arguments
+shortcuts.json
+shortcuts.json.bak
