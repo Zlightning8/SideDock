@@ -41,6 +41,7 @@ internal static class Program
 internal sealed class DesktopHost : IDisposable
 {
     readonly Library library;
+    readonly StartupShortcut startup;
     Shelf shelf;
     readonly EdgeWindow window;
     readonly Icons icons;
@@ -50,9 +51,10 @@ internal sealed class DesktopHost : IDisposable
     Forms.ContextMenuStrip? context;
     internal SettingsWindow? Settings { get; private set; }
     bool modal;
-    public DesktopHost(Library library, Shelf shelf)
+    public DesktopHost(Library library, Shelf shelf, StartupShortcut? startup = null)
     {
         this.library = library;
+        this.startup = startup ?? StartupShortcut.CurrentUser();
         this.shelf = shelf;
         window = new(shelf);
         window.OpenItem = item => Try(() => Shell.Open(item));
@@ -103,7 +105,8 @@ internal sealed class DesktopHost : IDisposable
         if (Settings != null) { Settings.Activate(); return; }
         if (modal) return;
         Try(() => {
-            var editor = new SettingsWindow(window.Screen, shelf.Appearance, window.Preview, value => {
+            var editor = new SettingsWindow(window.Screen, shelf.Appearance, startup, window.Preview, value => {
+                if (shelf.Appearance == value) return;
                 var updated = shelf with { Appearance = value };
                 library.Save(updated);
                 shelf = updated;

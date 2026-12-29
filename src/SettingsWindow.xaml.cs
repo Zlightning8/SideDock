@@ -8,14 +8,24 @@ internal partial class SettingsWindow : Window
 {
     readonly Action<DockAppearance> preview;
     readonly Action<DockAppearance> save;
+    readonly StartupShortcut startup;
+    readonly bool initialStartup;
     bool loading;
 
-    internal SettingsWindow(Display screen, DockAppearance initial, Action<DockAppearance> preview,
+    internal SettingsWindow(Display screen, DockAppearance initial, StartupShortcut startup, Action<DockAppearance> preview,
                             Action<DockAppearance> save)
     {
         InitializeComponent();
         this.preview = preview;
         this.save = save;
+        this.startup = startup;
+        try {
+            initialStartup = startup.IsEnabled();
+            LaunchOnLogin.IsChecked = initialStartup;
+        } catch (Exception ex) {
+            LaunchOnLogin.IsEnabled = false;
+            StartupHint.Text = "无法读取启动项。" + ex.Message;
+        }
         MaxHeight = screen.Work.Height / screen.Dpi - 24;
         Width = Math.Min(Width, screen.Work.Width / screen.Dpi - 24);
         SetValues(initial);
@@ -57,9 +67,18 @@ internal partial class SettingsWindow : Window
     void Dismiss(object sender, RoutedEventArgs e) => Close();
     void Commit(object sender, RoutedEventArgs e)
     {
-        try { save(Current); }
+        bool enabled = LaunchOnLogin.IsChecked == true;
+        bool change = LaunchOnLogin.IsEnabled && enabled != initialStartup;
+        try {
+            if (change) startup.SetEnabled(enabled);
+            try { save(Current); }
+            catch {
+                if (change) startup.SetEnabled(initialStartup);
+                throw;
+            }
+        }
         catch (Exception ex) {
-            MessageBox.Show(this, ex.Message, "无法保存外观设置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, "无法保存快捷栏设置", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         Close();

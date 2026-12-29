@@ -103,7 +103,7 @@
             </Border>
         </Grid>
         <Grid DockPanel.Dock="Bottom" Margin="0,20,0,0">
-            <Button x:Name="Defaults" Content="恢复默认" HorizontalAlignment="Left" Click="Restore"
+            <Button x:Name="Defaults" Content="恢复默认外观" HorizontalAlignment="Left" Click="Restore"
                     Background="Transparent" BorderBrush="Transparent" Foreground="#195FB9"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="Cancel" Content="取消" Click="Dismiss" Margin="0,0,10,0"/>
@@ -112,6 +112,7 @@
             </StackPanel>
         </Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
             <Border CornerRadius="12" Background="White" BorderThickness="1" BorderBrush="#E0E7F0" Padding="20,17">
                 <StackPanel>
                     <Grid><TextBlock Text="图标大小"/><TextBlock x:Name="SizeValue" Style="{StaticResource ValueLabel}"/></Grid>
@@ -130,6 +131,41 @@
                     </Grid>
                 </StackPanel>
             </Border>
+            <Border CornerRadius="12" Background="White" BorderThickness="1" BorderBrush="#E0E7F0"
+                    Margin="0,12,0,0" Padding="20,14">
+                <CheckBox x:Name="LaunchOnLogin" Cursor="Hand" AutomationProperties.Name="开机启动">
+                    <CheckBox.Template>
+                        <ControlTemplate TargetType="CheckBox">
+                            <Grid Background="Transparent">
+                                <ContentPresenter Margin="0,0,54,0"/>
+                                <Border x:Name="Track" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Width="40" Height="22" Background="#8798AD" CornerRadius="11" Padding="3">
+                                    <Ellipse x:Name="Thumb" HorizontalAlignment="Left" Width="16" Height="16" Fill="White"/>
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="#1869DF"/>
+                                    <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Track" Property="Opacity" Value=".84"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Track" Property="Opacity" Value=".38"/>
+                                    <Setter Property="Cursor" Value="Arrow"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </CheckBox.Template>
+                    <StackPanel>
+                        <TextBlock Text="开机启动" Foreground="#192B43"/>
+                        <TextBlock x:Name="StartupHint" Text="登录 Windows 后自动运行，快捷栏保持隐藏。"
+                                   TextWrapping="Wrap" FontSize="12" Foreground="#526680" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </CheckBox>
+            </Border>
+          </StackPanel>
         </ScrollViewer>
     </DockPanel>
 </Window>

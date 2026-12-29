@@ -35,13 +35,20 @@ internal static class Shell
     public static string? LinkTarget(string path)
     {
         if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return null;
+        try {
+            string target = WithShortcut<string>(path, link => link.TargetPath);
+            return Path.IsPathFullyQualified(target) ? target : null;
+        } catch { return null; }
+    }
+
+    internal static T WithShortcut<T>(string path, Func<dynamic, T> use)
+    {
         object? shell = null, link = null;
         try {
             shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!);
             link = ((dynamic)shell!).CreateShortcut(path);
-            string target = ((dynamic)link).TargetPath;
-            return Path.IsPathFullyQualified(target) ? target : null;
-        } catch { return null; }
+            return use(link!);
+        }
         finally {
             if (link != null) Marshal.ReleaseComObject(link);
             if (shell != null) Marshal.ReleaseComObject(shell);

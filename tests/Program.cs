@@ -323,10 +323,17 @@ internal static partial class Program
         var state = new Shelf(null, Enumerable.Range(1,25).Select(i => new Entry("Demo " + i)).ToList());
         store.Save(state);
         var oldJson = File.ReadAllText(store.FileName);
-        using var host = new DesktopHost(store,state);
+        var startupFolder = Path.Combine(Temp, "模拟启动目录");
+        var executable = Path.Combine(Temp, "桌面 快捷图标", "SideDock.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        File.Copy(Environment.ProcessPath!, executable);
+        var link = Path.Combine(startupFolder, "SideDock.lnk");
+        var startup = new StartupShortcut(startupFolder, executable);
+        using var host = new DesktopHost(store, state, startup);
         host.OpenSettings();
         var editor = host.Settings!;
         Pump(340);
+        Check(editor.LaunchOnLogin.IsEnabled && editor.LaunchOnLogin.IsChecked == false, "startup default");
         var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
         var dock = window.Dock;
         Check(window.IsVisible && window.Busy && dock.PreviewHover, "live preview not pinned");
@@ -371,8 +378,11 @@ internal static partial class Program
         Check(Math.Abs(((DockGlyph)((Button)preview.Tiles.Children[1]).Content).IconWidth - 118.4) < .01,
             "folder preview magnification");
         Check(File.ReadAllText(store.FileName) == oldJson, "preview wrote settings");
+        editor.LaunchOnLogin.IsChecked = true;
+        Check(!File.Exists(link), "startup changed during preview");
         editor.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump(70);
+        Check(!Directory.Exists(startupFolder), "cancel touched startup folder");
         Check(!dock.PreviewHover && dock.Appearance == state.Appearance && dock.PanelBounds == bounds, "cancel preview");
         Check(!window.Folders.Visible, "folder preview left open");
         host.OpenSettings();
@@ -381,15 +391,35 @@ internal static partial class Program
         editor.Spacing.Value = 10;
         editor.Scale.Value = 185;
         editor.Transparency.Value = 78;
+        editor.LaunchOnLogin.IsChecked = true;
         editor.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(startup.IsEnabled() && Shell.LinkTarget(link) == executable, "startup target with spaces and Chinese");
         Check(store.Load().Appearance == expected && store.Load().Items.SequenceEqual(state.Items), "settings persistence");
         host.OpenSettings();
         editor = host.Settings!;
         Check(editor.Current == expected, "settings reopen");
+        Check(editor.LaunchOnLogin.IsChecked == true, "startup not restored");
         editor.Defaults.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(editor.LaunchOnLogin.IsChecked == true, "appearance reset changed startup");
         Check(dock.Appearance == DockAppearance.Default, "restore defaults");
+        editor.LaunchOnLogin.IsChecked = false;
         editor.Close();
+        Check(startup.IsEnabled(), "closing changed startup");
         Check(dock.Appearance == expected && store.Load().Appearance == expected, "discard defaults");
+        host.OpenSettings();
+        editor = host.Settings!;
+        editor.LaunchOnLogin.IsChecked = false;
+        var backup = File.ReadAllText(store.FileName + ".bak");
+        editor.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!File.Exists(link) && File.Exists(executable), "disabling should remove only the startup link");
+        Check(File.ReadAllText(store.FileName + ".bak") == backup, "startup-only save overwrote appearance backup");
+        File.Copy(Path.Combine(Temp, "测试.lnk"), link);
+        host.OpenSettings();
+        editor = host.Settings!;
+        Check(!editor.LaunchOnLogin.IsEnabled && editor.Save.IsEnabled, "conflicting shortcut");
+        editor.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(File.ReadAllBytes(link).SequenceEqual(File.ReadAllBytes(Path.Combine(Temp, "测试.lnk"))),
+            "unrelated startup shortcut modified");
         foreach (var style in new DockAppearance[] { new(24,0,1,100),new(96,0,2,0),new(96,48,2,20) }) {
             var layout = new Layout { Style = style };
             layout.Measure(25, 1200, 970, 0);
