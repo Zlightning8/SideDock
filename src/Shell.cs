@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
@@ -59,53 +60,56 @@ internal static class Shell
         [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory factory);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
 
-    // The jumbo system image list sometimes puts a 32px icon in a mostly empty square.
-    // Keep normal icon margins. Only zoom into a substantially padded shell bitmap.
-    static BitmapSource TrimShellPadding(BitmapSource source)
+    static BitmapSource? ReadCustom(string path)
     {
-        int w = source.PixelWidth, h = source.PixelHeight;
-        if (w != h || w < 64 || (source.Format != PixelFormats.Pbgra32 && source.Format != PixelFormats.Bgra32))
-            return source;
-        byte[] pixels = new byte[w * h * 4];
-        source.CopyPixels(pixels, w * 4, 0);
-        int x0 = w, y0 = h, x1 = -1, y1 = -1;
-        for (int i = 0; i < w * h; i++) {
-            if (pixels[4*i+3] < 22) continue;
-            int x = i % w, y = i / w;
-            x0 = Math.Min(x0,x);
-            x1 = Math.Max(x1,x);
-            y0 = Math.Min(y0,y);
-            y1 = Math.Max(y1,y);
+        if (Path.GetExtension(path).ToLowerInvariant() == ".ico") {
+            using var stream = File.OpenRead(path);
+            var frames = new IconBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames;
+            foreach (var frame in frames.OrderByDescending(f => f.PixelWidth).ThenByDescending(f => f.Format.BitsPerPixel))
+                if (IconSizing.Fit(frame) is { } icon) return icon;
+        } else if (Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg") {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(path);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 256;
+            image.EndInit();
+            return IconSizing.Fit(image);
         }
-        int side = Math.Max(x1-x0, y1-y0) + 3;
-        if (side <= 2 || side > w * .7) return source;
-        return new CroppedBitmap(source, new Int32Rect(Math.Clamp((x0+x1-side)/2,0,w-side),
-            Math.Clamp((y0+y1-side)/2,0,h-side), side,side));
+        return null;
     }
 
     internal static BitmapSource? ReadIcon(Entry item)
     {
         if (item.IconPath is string icon && File.Exists(icon)) {
             try {
-                if (Path.GetExtension(icon).ToLowerInvariant() is ".png" or ".ico" or ".jpg") {
-                    var image = new BitmapImage();
-                    image.BeginInit();
-                    image.UriSource = new Uri(icon);
-                    image.CacheOption = BitmapCacheOption.OnLoad;
-                    image.DecodePixelWidth = 160;
-                    image.EndInit();
-                    image.Freeze();
-                    return image;
-                }
+                if (ReadCustom(icon) is { } custom) return custom;
             } catch { /* Fall back to the shell icon. */ }
         }
         IShellItemImageFactory? factory = null;
-        IntPtr bitmap = IntPtr.Zero;
         try {
             var iid = typeof(IShellItemImageFactory).GUID;
             SHCreateItemFromParsingName(item.Path, IntPtr.Zero, ref iid, out factory);
-            if (factory.GetImage(new NativeSize { Width = 160, Height = 160 }, 0x05, out bitmap) != 0 || bitmap == IntPtr.Zero)
-                return null;
+            var large = Extract(factory, 256);
+            if (large != null && large.PixelWidth > 64) return large;
+            // The 256px image list sometimes surrounds a 48px icon with a faint
+            // square. Request the native small frame to avoid magnifying the square.
+            var native = Extract(factory, 48);
+            if (native != null && (large == null || native.PixelWidth >= large.PixelWidth * .8)) return native;
+            return large;
+        } catch { return null; }
+        finally {
+            if (factory != null) Marshal.ReleaseComObject(factory);
+        }
+    }
+
+    static BitmapSource? Extract(IShellItemImageFactory factory, int size)
+    {
+        IntPtr bitmap = IntPtr.Zero;
+        try {
+            const uint iconOnly = 0x04;
+            if (factory.GetImage(new NativeSize { Width = size, Height = size }, iconOnly, out bitmap) != 0 ||
+                bitmap == IntPtr.Zero) return null;
             var source = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             // Some shell handlers return 32-bit DIBs labelled BGR even with an alpha channel.
             if (source.Format == PixelFormats.Bgr32) {
@@ -119,13 +123,10 @@ internal static class Shell
                         break;
                     }
             }
-            source = TrimShellPadding(source);
-            source.Freeze();
-            return source;
+            return IconSizing.Fit(source);
         } catch { return null; }
         finally {
             if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
-            if (factory != null) Marshal.ReleaseComObject(factory);
         }
     }
 }

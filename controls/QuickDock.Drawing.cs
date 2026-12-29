@@ -95,7 +95,7 @@ public sealed partial class QuickDock
             dc.Pop();
             dc.DrawImage(icon, box);
         } else {
-            box.Inflate(-3, -3);
+            box.Inflate(-1, -1);
             dc.DrawRoundedRectangle(Paint(0xff4579ae), new Pen(Border, 1), box, 10, 10);
             var glyph = Text(StringInfo.GetNextTextElement(entry.Name), box.Width * .48, Brushes.White);
             dc.DrawText(glyph, new(box.X + (box.Width - glyph.Width) / 2, box.Y + (box.Height - glyph.Height) / 2));

@@ -42,6 +42,7 @@ internal static class Program
         Directory.CreateDirectory(Temp);
         try {
             TestLibrary();
+            TestIconSizing();
             TestLayout();
             TestControl();
             TestDisplays();
@@ -82,6 +83,34 @@ internal static class Program
         link.Save();
         Shell.Open(new(shortcut));
         Check(System.Threading.SpinWait.SpinUntil(() => File.Exists(Path.Combine(Temp, "launched")), 6000), "shell launch");
+    }
+    static void TestIconSizing()
+    {
+        static BitmapSource Make(int w, int h, Func<int, int, byte> alpha)
+        {
+            var pixels = new byte[w * h * 4];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) pixels[(y * w + x) * 4 + 3] = alpha(x, y);
+            return BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+        }
+        var legacy = Make(256, 256, (x,y) => (byte)(x >= 104 && x < 152 && y >= 104 && y < 152
+            ? 255 : x == 1 || x == 254 || y == 1 || y == 254 ? 68 : 0));
+        var fitted = IconSizing.Fit(legacy)!;
+        Check(fitted.IsFrozen && fitted.PixelWidth == 50 && fitted.PixelHeight == 50, "legacy shell frame");
+        var narrow = Make(90, 120, (x,y) => (byte)(x < 20 && y < 80 ? 80 : 0));
+        var centered = IconSizing.Fit(narrow)!;
+        int side = centered.PixelWidth;
+        byte[] square = new byte[side * side * 4];
+        centered.CopyPixels(square, side * 4, 0);
+        var solid = Enumerable.Range(0, side * side).Where(i => square[i * 4 + 3] == 80).ToArray();
+        Check(side == centered.PixelHeight && solid.Length == 20 * 80, "preserve translucent strokes and aspect");
+        Check(solid.Min(i => i % side) == (side - 20) / 2 && solid.Min(i => i / side) == (side - 80) / 2,
+            "off-center icon");
+        Check(IconSizing.Fit(Make(48,48,(_,_) => 255))!.PixelWidth == 48, "preserve full-size image");
+        Check(IconSizing.Fit(Make(48,48,(_,_) => 0)) == null, "empty image fallback");
+        var ico = Path.GetFullPath("src/SideDock.ico");
+        if (File.Exists(ico))
+            Check(Shell.ReadIcon(new Entry("missing", IconPath: ico))?.PixelWidth >= 220, "high-resolution ICO frame");
     }
     static void TestLayout()
     {
