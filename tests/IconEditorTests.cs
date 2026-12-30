@@ -38,7 +38,7 @@ internal static partial class Program
                 try { edit(editor); }
                 finally { if (editor.IsVisible) editor.Close(); }
             }, DispatcherPriority.ApplicationIdle);
-            menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == "更改图标…").PerformClick();
+            menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == UiText.Tr("ChangeIconMenu")).PerformClick();
             task.Task.GetAwaiter().GetResult();
         }
         void Load(IconWindow editor, string path)

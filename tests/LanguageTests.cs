@@ -15,10 +15,16 @@ internal static partial class Program
     static void TestLanguages()
     {
         var store = new Library(Path.Combine(Temp, "languages"));
+        Check(store.Load().Language == "en-US", "first launch uses English");
+        Check(File.ReadAllText(store.FileName).Contains("en-US"), "persist English in a new settings file");
+        File.WriteAllText(store.FileName, """{"Items":[]}""");
+        Check(store.Load().Language == "en-US", "legacy settings without language");
+        File.WriteAllText(store.FileName, """{"Items":[],"Language":null}""");
+        Check(store.Load().Language == "en-US", "null language fallback");
         var entry = new Entry(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "我的记事本");
         var shelf = new Shelf(null, [entry]) { Appearance = new(36, 10) { ManualSize = true, PanelLength = 601, PanelDepth = 81 } };
         store.Save(shelf with { Language = "unknown" });
-        Check(store.Load().Language == "zh-CN", "unsupported language fallback");
+        Check(store.Load().Language == "en-US", "unsupported language fallback");
         store.Save(shelf);
         var original = File.ReadAllText(store.FileName);
         var startup = new StartupShortcut(Path.Combine(Temp, "lang-startup"), Environment.ProcessPath!);
@@ -28,7 +34,8 @@ internal static partial class Program
             var editor = host.Settings!;
             var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
             Pump(400);
-            Check((string)editor.LanguageChoice.SelectedValue == "zh-CN", "default language");
+            Check((string)editor.LanguageChoice.SelectedValue == "en-US" && editor.Title == "SideDock settings",
+                "default language");
             foreach (var (code, title, save) in new[] {
                 ("en-US", "SideDock settings", "Save"), ("ja-JP", "SideDock の設定", "保存"),
                 ("zh-TW", "快捷列設定", "儲存"), ("zh-CN", "快捷栏设置", "保存")
@@ -63,26 +70,26 @@ internal static partial class Program
             }
             editor.LanguageChoice.SelectedValue = "ja-JP";
             editor.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check(UiText.CurrentLanguage == "zh-CN" && File.ReadAllText(store.FileName) == original, "cancel language");
+            Check(UiText.CurrentLanguage == "en-US" && File.ReadAllText(store.FileName) == original, "cancel language");
             host.OpenSettings();
             editor = host.Settings!;
-            editor.LanguageChoice.SelectedValue = "en-US";
+            editor.LanguageChoice.SelectedValue = "zh-CN";
             editor.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check(store.Load().Language == "en-US" && store.Load().Items.Single() == entry, "save language");
+            Check(store.Load().Language == "zh-CN" && store.Load().Items.Single() == entry, "save language");
         }
         using (var host = new DesktopHost(store, store.Load(), startup)) {
             host.OpenSettings();
             var editor = host.Settings!;
             Pump(140);
-            Check(editor.Title == "SideDock settings" && (string)editor.LanguageChoice.SelectedValue == "en-US", "restart language");
+            Check(editor.Title == "快捷栏设置" && (string)editor.LanguageChoice.SelectedValue == "zh-CN", "restart language");
             editor.Defaults.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check(UiText.CurrentLanguage == "en-US", "appearance defaults changed language");
+            Check(UiText.CurrentLanguage == "zh-CN", "appearance defaults changed language");
             editor.ManualSize.IsChecked = true;
             editor.PanelWidth.Text = "";
             editor.LanguageChoice.SelectedValue = "ja-JP";
             Check(!editor.Save.IsEnabled && editor.PanelHint.Text == UiText.Tr("InvalidSize"), "translate validation message");
             editor.Close();
-            Check(UiText.CurrentLanguage == "en-US", "restore saved language");
+            Check(UiText.CurrentLanguage == "zh-CN", "restore saved language");
         }
         UiText.ApplyLanguage(UiText.DefaultLanguage);
     }

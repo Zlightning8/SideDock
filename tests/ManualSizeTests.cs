@@ -59,7 +59,8 @@ internal static partial class Program
         }
         editor.PanelWidth.Text = "99999";
         Pump(80);
-        Check(editor.Save.IsEnabled && dock.PanelBounds.Width < 99999 && editor.PanelHint.Text.Contains("实际"),
+        Check(editor.Save.IsEnabled && dock.PanelBounds.Width < 99999 &&
+            editor.PanelHint.Text == UiText.Tr("LimitedSize", dock.PanelBounds.Width, dock.PanelBounds.Height),
             "oversize panel feedback");
         editor.PanelWidth.Text = "120";
         editor.AutoSize.IsChecked = true;

@@ -71,7 +71,7 @@ internal static partial class Program
         }
         Preview(dialog => {
             Check(dialog.Merge.IsChecked == true && dialog.Confirm.IsEnabled, "default to merge");
-            Check(dialog.PreviewList.Items.Count == 4 && dialog.Merge.Content.ToString()!.Contains("追加 3"), "import counts");
+            Check(dialog.PreviewList.Items.Count == 4 && (string)dialog.Merge.Content == UiText.Tr("Merge", 3, 1), "import counts");
             var bitmap = new RenderTargetBitmap((int)dialog.ActualWidth, (int)dialog.ActualHeight, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(dialog);
             var png = new PngBitmapEncoder();

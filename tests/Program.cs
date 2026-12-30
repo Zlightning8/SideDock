@@ -394,7 +394,7 @@ internal static partial class Program
                 var menu = host.ShowDockMenu(submenu ? new(0, item) : new(-1, null), position);
                 Pump(100);
                 Check(menu.Visible && window.Busy, "dock menu closed before outside interaction");
-                var screens = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == "固定屏幕");
+                var screens = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == UiText.Tr("Pin"));
                 if (submenu) {
                     screens.ShowDropDown();
                     Pump(100);
@@ -406,7 +406,7 @@ internal static partial class Program
                     $"outside activation left menu open (submenu={submenu}, dock active={window.IsActive}, target active={other.IsActive})");
             }
             var root = host.ShowDockMenu(new(-1, null), position);
-            var pin = root.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == "固定屏幕");
+            var pin = root.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == UiText.Tr("Pin"));
             pin.ShowDropDown();
             Pump(100);
             var outside = new System.Drawing.Point((int)work.Right - 10, (int)work.Bottom - 10);
@@ -436,22 +436,22 @@ internal static partial class Program
         void CheckListMenu()
         {
             var names = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Select(i => i.Text).ToArray();
-            Check(names.Contains("导入快捷方式列表…") && names.Contains("导出快捷方式列表…"), "shortcut list commands");
+            Check(names.Contains(UiText.Tr("ImportMenu")) && names.Contains(UiText.Tr("ExportMenu")), "shortcut list commands");
             Check(!names.Any(n => n?.Contains("RocketDock") == true), "old RocketDock menu still visible");
         }
         CheckListMenu();
-        Check(menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Any(x => x.Text=="快捷栏设置…"), "tray settings");
+        Check(menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Any(x => x.Text == UiText.Tr("SettingsMenu")), "tray settings");
         host.Build(menu,new(0,item));
         CheckListMenu();
         var list = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
-        Check(list.Any(x => x.Text=="快捷栏设置…"), "item settings");
-        Check(list.Any(x => x.Text=="属性…"), "missing properties");
-        var sub = list.Single(x => x.Text=="固定屏幕");
+        Check(list.Any(x => x.Text == UiText.Tr("SettingsMenu")), "item settings");
+        Check(list.Any(x => x.Text == UiText.Tr("PropertiesMenu")), "missing properties");
+        var sub = list.Single(x => x.Text == UiText.Tr("Pin"));
         Check(sub.DropDownItems.Count == Desktop.Screens().Count+2, "pin choices");
         sub.DropDownItems[2].PerformClick();
         Check(store.Load().MonitorId==Desktop.Screens()[0].Id, "pin save");
         host.Build(menu,new(0,item));
-        menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text=="从快捷栏移除").PerformClick();
+        menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == UiText.Tr("Remove")).PerformClick();
         Check(store.Load().Items.Count == 0 && File.Exists(item.Path),"remove reference");
     }
 

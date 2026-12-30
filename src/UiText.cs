@@ -5,9 +5,9 @@ namespace SideDock;
 
 internal static class UiText
 {
-    internal const string DefaultLanguage = "zh-CN";
+    internal const string DefaultLanguage = "en-US";
     internal static readonly Dictionary<string, string> Languages = new() {
-        [DefaultLanguage] = "简体中文", ["zh-TW"] = "繁體中文", ["en-US"] = "English", ["ja-JP"] = "日本語"
+        ["zh-CN"] = "简体中文", ["zh-TW"] = "繁體中文", ["en-US"] = "English", ["ja-JP"] = "日本語"
     };
     internal static string NormalizeLanguage(string? code) =>
         code != null && Languages.ContainsKey(code) ? code : DefaultLanguage;
@@ -32,7 +32,7 @@ internal static class UiText
     internal sealed record Translation(string Simplified, string Traditional, string English, string Japanese)
     {
         internal string For(string language) => language switch {
-            "zh-TW" => Traditional, "en-US" => English, "ja-JP" => Japanese, _ => Simplified
+            "zh-CN" => Simplified, "zh-TW" => Traditional, "ja-JP" => Japanese, _ => English
         };
     }
 

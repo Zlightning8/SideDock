@@ -17,11 +17,11 @@ Extract the archive to a folder where you plan to keep the app, then double-clic
 
 **On first launch**, the dock is empty and hidden. Move the pointer to the right edge of your primary display and wait about 150 ms for the add button. You can also click the tray icon or run the executable again to show the dock for about three seconds. SideDock leaves RocketDock unchanged. Starting with Windows is off by default.
 
-**To switch to English**, right-click the SideDock tray icon, choose **快捷栏设置…**, then select **English** under **界面语言 / Language**. The window switches immediately. Click **Save** to keep English for future sessions.
+**Starting with v1.9.3**, SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If you downloaded v1.9.1 and see Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
 
 ## Using the dock
 
-- **Language** — Right-click the tray icon or a dock item and choose **Dock settings…**. Select **简体中文**, **繁體中文**, **English**, or **日本語**. Click **Save** to keep the change. **Cancel**, Esc, or closing the window restores the previous language. Older settings default to Simplified Chinese. Switching languages preserves shortcut names, paths, and appearance. Native Windows dialog buttons follow the system language.
+- **Language** — Right-click the tray icon or a dock item and choose **Dock settings…**. Select **简体中文**, **繁體中文**, **English**, or **日本語**. Click **Save** to keep the change. **Cancel**, Esc, or closing the window restores the previous language. Switching languages preserves shortcut names, paths, and appearance. Native Windows dialog buttons follow the system language.
 - **Dock position** — In **Dock settings…**, choose **Top**, **Bottom**, **Left**, or **Right**. Preview the position immediately, then save or cancel. If the taskbar shares the edge, move the pointer to either the outer screen edge or the boundary between the taskbar and the work area.
 - **Dock size** — **Automatic** shows the current width and height. The first time you select **Manual**, the fields start with those dimensions. Enter a width and height to preview, then click **Save**. Switching from a side edge to the top or bottom turns an 80 × 600 dock into a 600 × 80 dock. Moving between left and right or between top and bottom keeps the dimensions unchanged.
 - **Display** — Right-click the tray icon and select **Choose display**. Follow the primary display or pick a monitor by number and physical resolution. The dock briefly appears on the selected screen. If RocketDock already occupies the same edge, use this menu to choose another display.
@@ -68,7 +68,7 @@ The folder preview uses the first eight dock entries and leaves real folders unc
 
 | Setting | Options or range | Default |
 | --- | --- | --- |
-| Language | 简体中文, 繁體中文, English, 日本語 | 简体中文 |
+| Language | 简体中文, 繁體中文, English, 日本語 | English |
 | Start with Windows | On, off | Off |
 | Dock position | Top, bottom, left, right | Right |
 | Dock size | Automatic or manual width and height in logical pixels | Automatic |

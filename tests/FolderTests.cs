@@ -127,7 +127,7 @@ internal static partial class Program
             Pump(260);
             Check(Math.Abs(Glyph(0).IconWidth - 57.6) < .01 && Math.Abs(Glyph(1).IconWidth - 40.32) < .01,
                 "folder and neighbour hover");
-            Check(panel.Caption.Text == "9 个项目" && panel.ScreenBounds == initialBounds, "stable hover label");
+            Check(panel.Caption.Text == UiText.Tr("Count", 9) && panel.ScreenBounds == initialBounds, "stable hover label");
             Check(initialName == CheckLabels(), "hover shifted the label");
             var bmp = new RenderTargetBitmap((int)panel.Width, (int)panel.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(panel);
