@@ -59,11 +59,11 @@ internal partial class FolderWindow : Window
     internal void ShowPreview(Display display, Point anchorOnScreen, QuickDock dock)
     {
         if (Preview && IsVisible && screen == display && anchor == anchorOnScreen &&
-            Appearance == dock.Appearance) return;
+            Appearance == dock.Appearance && listing.Name == Tr("FolderPreview")) return;
         StopRead();
         Configure(display, anchorOnScreen, dock, true);
         page = 0;
-        listing = new("", "文件夹预览", dock.Items.Take(8).Select(x => new FolderItem(x, false)).ToList());
+        listing = new("", Tr("FolderPreview"), dock.Items.Take(8).Select(x => new FolderItem(x, false)).ToList());
         RenderPage();
         Reveal();
         // A large preview on a small display must leave Save and Cancel accessible.
@@ -141,7 +141,7 @@ internal partial class FolderWindow : Window
     {
         if (read is not { IsCompleted: true }) return;
         listing = read.IsCompletedSuccessfully ? read.Result :
-            listing with { Error = "暂时无法读取此文件夹" };
+            listing with { Error = Tr("Unreadable") };
         StopRead();
         RenderPage();
     }
@@ -165,7 +165,7 @@ internal partial class FolderWindow : Window
         PageText.Text = $"{page + 1} / {Pages}";
         Prev.IsEnabled = page > 0;
         Next.IsEnabled = page + 1 < Pages;
-        Status.Text = read != null ? "正在读取…" : listing.Error ?? "这里还没有应用、快捷方式或子文件夹";
+        Status.Text = read != null ? Tr("Reading") : listing.Error ?? Tr("EmptyFolder");
         MessageBoxArea.Visibility = listing.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var visible = listing.Items.Skip(page * Capacity).Take(Capacity).ToList();
@@ -238,7 +238,7 @@ internal partial class FolderWindow : Window
             return false;
         }
         button.Opacity = .26;
-        Caption.Text = "松开临时隐藏";
+        Caption.Text = Tr("HideTemporary");
         host.Removal.Follow(PointToScreen(p), ((FolderItem)button.Tag).Entry, ((DockGlyph)button.Content).Source, Appearance);
         return true;
     }
@@ -291,7 +291,7 @@ internal partial class FolderWindow : Window
         }
         CaptionFrame.Style = (Style)FindResource(longName == null ? "CountBackground" : "DesktopShadow");
         Caption.Style = longName == null ? null : (Style)FindResource("DesktopLabel");
-        Caption.Text = longName ?? (ItemCount is int count ? $"{count} 个项目" : "");
+        Caption.Text = longName ?? (ItemCount is int count ? Tr("Count", count) : "");
         for (int i = 0; i < images.Count; i++) {
             Panel.SetZIndex(Tiles.Children[i], i == focus ? 1 : 0);
             int distance = focus < 0 ? int.MaxValue :

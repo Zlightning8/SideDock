@@ -42,6 +42,7 @@ internal static partial class Program
         Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
+            TestLanguages();
             TestManualLayout();
             TestManualSettings();
             TestEdgePreview();

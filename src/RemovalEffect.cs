@@ -28,7 +28,7 @@ internal sealed class RemovalEffect : Window
 
     internal RemovalEffect(Window owner)
     {
-        Title = "快捷栏拖动效果";
+        Title = Tr("DragEffect");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

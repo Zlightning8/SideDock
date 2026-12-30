@@ -16,6 +16,7 @@ internal sealed record Shelf(string? MonitorId, List<Entry> Items)
         item => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(item.Path), item.Arguments ?? ""));
 
     public DockAppearance Appearance { get; init; } = DockAppearance.Default;
+    public string Language { get; init; } = DefaultLanguage;
     public Shelf Insert(IEnumerable<Entry> additions, int index)
     {
         var items = Items.ToList();
@@ -56,8 +57,11 @@ internal sealed class Library(string folder)
         }
         var shelf = JsonSerializer.Deserialize<Shelf>(File.ReadAllText(FileName), Options);
         if (shelf?.Items == null || shelf.Items.Any(i => i == null || string.IsNullOrWhiteSpace(i.Path)))
-            throw new InvalidDataException("快捷栏配置不完整。");
-        return shelf with { Appearance = (shelf.Appearance ?? DockAppearance.Default).Normalize() };
+            throw new InvalidDataException(Tr("BadConfig"));
+        return shelf with {
+            Appearance = (shelf.Appearance ?? DockAppearance.Default).Normalize(),
+            Language = NormalizeLanguage(shelf.Language)
+        };
     }
 
     internal void Save(Shelf shelf)
@@ -75,9 +79,9 @@ internal sealed class Library(string folder)
         path = Path.GetFullPath(path);
         if (path.Equals(Path.GetFullPath(FileName), StringComparison.OrdinalIgnoreCase) ||
             path.Equals(Path.GetFullPath(FileName) + ".bak", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请另选文件名，避免覆盖正在使用的配置或备份。");
+            throw new IOException(Tr("ExportCollision"));
         if (!Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请使用 .json 扩展名保存快捷方式列表。");
+            throw new IOException(Tr("Extension"));
         WriteJson(path, new ShortcutList(shelf.Items));
     }
 
@@ -91,16 +95,16 @@ internal sealed class Library(string folder)
                 using var stream = File.OpenRead(path);
                 entries = JsonSerializer.Deserialize<ShortcutList>(stream, Options)?.Items;
             } catch (JsonException ex) {
-                throw new InvalidDataException($"无法读取快捷方式列表，请检查 JSON 格式（第 {ex.LineNumber + 1} 行）。", ex);
+                throw new InvalidDataException(Tr("BadJson", ex.LineNumber + 1), ex);
             }
         }
-        if (entries == null) throw new InvalidDataException("文件中缺少快捷方式列表（Items）。");
+        if (entries == null) throw new InvalidDataException(Tr("MissingItems"));
         var invalid = Path.GetInvalidPathChars();
         for (int i = 0; i < entries.Count; i++) {
             var entry = entries[i];
             if (string.IsNullOrWhiteSpace(entry?.Path) || !Path.IsPathFullyQualified(entry.Path) ||
                 entry.Path.IndexOfAny(invalid) >= 0)
-                throw new InvalidDataException($"第 {i + 1} 个项目缺少有效的绝对路径，未导入任何项目。");
+                throw new InvalidDataException(Tr("BadPath", i + 1));
         }
         return entries;
     }

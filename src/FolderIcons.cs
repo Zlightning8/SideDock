@@ -10,19 +10,19 @@ namespace SideDock;
 internal sealed class FolderIcons(string id, string name, string top, string bottom)
 {
     internal string Key => "sidedock:folder/" + id;
-    internal string Name => name;
+    internal string Name => Tr(name);
     readonly Lazy<BitmapSource> image = new(() => Draw(
         (Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom)));
     internal BitmapSource Image => image.Value;
 
     internal static readonly FolderIcons[] Palette = [
-        new("blue", "天蓝", "#74D7FF", "#2675EA"),
-        new("teal", "青绿", "#69E5D4", "#08968E"),
-        new("green", "草绿", "#B2EA83", "#40A33E"),
-        new("amber", "琥珀", "#FFE48C", "#F39B1F"),
-        new("coral", "珊瑚红", "#FFAD90", "#E84948"),
-        new("rose", "玫瑰粉", "#FFACD7", "#DB428D"),
-        new("purple", "紫罗兰", "#C4ADFF", "#784AE0")
+        new("blue", "Blue", "#74D7FF", "#2675EA"),
+        new("teal", "Teal", "#69E5D4", "#08968E"),
+        new("green", "Green", "#B2EA83", "#40A33E"),
+        new("amber", "Amber", "#FFE48C", "#F39B1F"),
+        new("coral", "Coral", "#FFAD90", "#E84948"),
+        new("rose", "Rose", "#FFACD7", "#DB428D"),
+        new("purple", "Purple", "#C4ADFF", "#784AE0")
     ];
     internal static FolderIcons? Find(string? key) => Palette.FirstOrDefault(p => p.Key == key);
 

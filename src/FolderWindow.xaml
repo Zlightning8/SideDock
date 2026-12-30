@@ -2,7 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:dock="clr-namespace:SideDock.Controls;assembly=SideDock.Controls"
-    Title="快捷栏文件夹" Width="396" Height="204" Background="Transparent" WindowStyle="None"
+    Title="{DynamicResource Ui.FolderPanel}" Width="396" Height="204" Background="Transparent" WindowStyle="None"
     ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
     AllowsTransparency="True" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#172C46"
     PreviewMouseWheel="Wheel">
@@ -74,14 +74,14 @@
         <dock:DockGlass x:Name="Glass"/>
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Height="36" Margin="8,0">
-                <Button x:Name="Back" ToolTip="返回上一级" Click="GoBack" Width="28" Height="26" Margin="0,0,4,0"
+                <Button x:Name="Back" ToolTip="{DynamicResource Ui.Back}" Click="GoBack" Width="28" Height="26" Margin="0,0,4,0"
                         Background="#ECF4FAFF" Visibility="Collapsed">
                     <Path Data="M 10 2 L 3 9 L 10 16" Stroke="#235E99" StrokeThickness="2" StrokeLineJoin="Round"/>
                 </Button>
-                <Button x:Name="Open" DockPanel.Dock="Right" ToolTip="在资源管理器中打开" Click="OpenFolder" Height="26"
+                <Button x:Name="Open" DockPanel.Dock="Right" ToolTip="{DynamicResource Ui.Explorer}" Click="OpenFolder" Height="26"
                         Foreground="#175FAA" Padding="8,0" Background="#ECF4FAFF">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="打开"/>
+                        <TextBlock Text="{DynamicResource Ui.Open}"/>
                         <Path Margin="5,0,0,0" VerticalAlignment="Center" Stroke="#175FAA" StrokeThickness="1.5"
                               Data="M 1 10 L 10 1 M 2 1 L 10 1 L 10 9"/>
                     </StackPanel>
@@ -101,13 +101,13 @@
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Height="30" Margin="8,0,8,2">
                 <StackPanel x:Name="Pager" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                    <Button x:Name="Prev" Click="PreviousPage" Width="24" Height="24" Background="#ECF4FAFF" ToolTip="上一页">
+                    <Button x:Name="Prev" Click="PreviousPage" Width="24" Height="24" Background="#ECF4FAFF" ToolTip="{DynamicResource Ui.Prev}">
                         <Path Data="M 8 0 L 2 6 L 8 12" Stroke="#315773" StrokeThickness="1.8"/>
                     </Button>
                     <Border CornerRadius="6" Background="{DynamicResource CaptionBackground}" VerticalAlignment="Center" Padding="5,3">
                         <TextBlock x:Name="PageText" FontSize="12"/>
                     </Border>
-                    <Button x:Name="Next" Click="NextPage" Width="24" Height="24" Background="#ECF4FAFF" ToolTip="下一页">
+                    <Button x:Name="Next" Click="NextPage" Width="24" Height="24" Background="#ECF4FAFF" ToolTip="{DynamicResource Ui.Next}">
                         <Path Data="M 2 0 L 8 6 L 2 12" Stroke="#315773" StrokeThickness="1.8"/>
                     </Button>
                 </StackPanel>

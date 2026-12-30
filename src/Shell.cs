@@ -29,7 +29,7 @@ internal static class Shell
         if (File.Exists(path) || Directory.Exists(path))
             Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true })?.Dispose();
         else if (Path.GetDirectoryName(path) is string dir && Directory.Exists(dir)) Open(new(dir));
-        else throw new FileNotFoundException("找不到所在文件夹，请检查磁盘连接和路径。");
+        else throw new FileNotFoundException(Tr("MissingFolder"));
     }
 
     public static string? LinkTarget(string path)

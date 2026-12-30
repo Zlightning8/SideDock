@@ -48,7 +48,7 @@ internal partial class IconWindow : Window
         IconPath = path;
         Preview.Source = icon;
         var preset = FolderIcons.Find(path);
-        SourceLabel.Text = preset?.Name ?? (path == null ? "默认图标" : Path.GetFileName(path));
+        SourceLabel.Text = preset?.Name ?? (path == null ? Tr("DefaultIcon") : Path.GetFileName(path));
         SourceLabel.ToolTip = preset == null ? path : null;
         Error.Text = "";
         Reset.IsEnabled = path != null;
@@ -73,7 +73,7 @@ internal partial class IconWindow : Window
     async void ChooseFile(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog {
-            Title = "选择图标图片", Filter = "图标和图片|*.ico;*.png;*.jpg;*.jpeg"
+            Title = Tr("ChooseIcon"), Filter = Tr("ImageType") + "|*.ico;*.png;*.jpg;*.jpeg"
         };
         if (dialog.ShowDialog(this) == true) await LoadFile(dialog.FileName);
     }
@@ -87,7 +87,7 @@ internal partial class IconWindow : Window
                 throw new InvalidDataException();
             SelectIcon(path, icon);
         } catch (Exception) {
-            Error.Text = "无法读取图片或图片完全透明，请重新选择。";
+            Error.Text = Tr("ImageError");
             Save.IsEnabled = canSave;
             Reset.IsEnabled = canReset;
         } finally {

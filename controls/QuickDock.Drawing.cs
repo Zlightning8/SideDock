@@ -8,6 +8,9 @@ namespace SideDock.Controls;
 
 public sealed partial class QuickDock
 {
+    // Standalone hosts may override the same resources without depending on the desktop app.
+    string Label(string key, string fallback) => TryFindResource("Ui." + key) as string ?? fallback;
+
     FormattedText Text(string text, double size, Brush color, double width = 238) =>
         new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Font, size, color,
             VisualTreeHelper.GetDpi(this).PixelsPerDip) {
@@ -65,8 +68,10 @@ public sealed partial class QuickDock
         dc.DrawLine(pen, new(x - arm, y), new(x + arm, y));
         dc.DrawLine(pen, new(x, y - arm), new(x, y + arm));
         if (compact) return;
-        dc.DrawText(Text(incoming ? "松开即可添加" : "添加快捷方式", 17, Ink), new(box.Right + 14, y - 25));
-        dc.DrawText(Text(incoming ? "原文件会保留在原处" : "拖入应用，或点此选择", 13, Paint(0xff465a71)), new(box.Right + 14, y + 4));
+        var title = incoming ? Label("AddDrop", "松开即可添加") : Label("AddShortcut", "添加快捷方式");
+        var hint = incoming ? Label("KeepFiles", "原文件会保留在原处") : Label("AddHint", "拖入应用，或点此选择");
+        dc.DrawText(Text(title, 17, Ink, 162), new(box.Right + 14, y - 25));
+        dc.DrawText(Text(hint, 13, Paint(0xff465a71), 162), new(box.Right + 14, y + 4));
     }
 
     static readonly Brush CaptionShadow = Paint(0x50000000);
@@ -148,10 +153,10 @@ public sealed partial class QuickDock
             if (target >= 0) dc.DrawRoundedRectangle(Mist, new Pen(Blue, 2), layout.Cells[target-layout.First].IconBox(0), 10, 10);
             double drag = Appearance.IconSize + 6;
             if (!remove) DrawIcon(dc, Items[pressed], new Rect(pointer.X - drag / 2, pointer.Y - drag / 2, drag, drag), IconProvider?.Invoke(Items[pressed]), VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            else Hint(dc, "松开移除快捷方式", layout.Cells[pressed - layout.First].Center, true);
+            else Hint(dc, Label("RemoveHint", "松开移除快捷方式"), layout.Cells[pressed - layout.First].Center, true);
         } else if (!SuppressHint && !incoming && hover >= layout.First && hover < layout.First + layout.Count && hover < Items.Count)
             Hint(dc, Items[hover].Name, layout.Cells[hover - layout.First].Center);
         if (layout.Pages > 1)
-            Hint(dc, $"滚轮翻页   {page + 1} / {layout.Pages}", new(layout.Width / 2, panel.Bottom + 29), pager: true);
+            Hint(dc, $"{Label("ScrollHint", "滚轮翻页")}   {page + 1} / {layout.Pages}", new(layout.Width / 2, panel.Bottom + 29), pager: true);
     }
 }

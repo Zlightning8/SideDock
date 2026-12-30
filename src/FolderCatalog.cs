@@ -47,9 +47,9 @@ internal static class FolderCatalog
                 StringComparer.CurrentCultureIgnoreCase.Compare(a.Entry.Name, b.Entry.Name));
             return new(path, name, items);
         } catch (UnauthorizedAccessException) {
-            return new(path, name, [], "没有权限读取此文件夹");
+            return new(path, name, [], Tr("AccessDenied"));
         } catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException) {
-            return new(path, name, [], "暂时无法读取此文件夹");
+            return new(path, name, [], Tr("Unreadable"));
         }
     }
 }

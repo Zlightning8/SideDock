@@ -10,24 +10,42 @@ internal partial class SettingsWindow : Window
     readonly Action<DockAppearance> preview;
     readonly Action<DockAppearance> save;
     readonly StartupShortcut startup;
-    readonly bool initialStartup;
+    bool initialStartup;
     bool loading;
     Size displayedSize = Size.Empty;
 
     internal SettingsWindow(Display screen, QuickDock dock, StartupShortcut startup, Action<DockAppearance> preview,
-                            Action<DockAppearance> save)
+                            Action<string> previewLanguage, Action<DockAppearance> save)
     {
         InitializeComponent();
         this.preview = preview;
         this.save = save;
         this.startup = startup;
-        try {
-            initialStartup = startup.IsEnabled();
-            LaunchOnLogin.IsChecked = initialStartup;
-        } catch (Exception ex) {
-            LaunchOnLogin.IsEnabled = false;
-            StartupHint.Text = "无法读取启动项。" + ex.Message;
+        LanguageChoice.ItemsSource = Languages;
+        LanguageChoice.SelectedValue = CurrentLanguage;
+        LanguageChoice.SelectionChanged += (_,_) => {
+            if (LanguageChoice.SelectedValue is not string code) {
+                LanguageChoice.SelectedValue = CurrentLanguage;
+                return;
+            }
+            previewLanguage(code);
+            UpdatePreview();
+            ShowActualSize(dock.PanelBounds);
+            if (!LaunchOnLogin.IsEnabled) ReadStartup();
+        };
+        void ReadStartup()
+        {
+            try {
+                initialStartup = startup.IsEnabled();
+                LaunchOnLogin.IsEnabled = true;
+                LaunchOnLogin.IsChecked = initialStartup;
+                StartupHint.SetResourceReference(System.Windows.Controls.TextBlock.TextProperty, "Ui.StartupHint");
+            } catch (Exception ex) {
+                LaunchOnLogin.IsEnabled = false;
+                StartupHint.Text = Tr("StartupError") + ex.Message;
+            }
         }
+        ReadStartup();
         MaxHeight = screen.Work.Height / screen.Dpi - 24;
         Width = Math.Min(Width, screen.Work.Width / screen.Dpi - 24);
         SetValues(dock.Appearance);
@@ -70,11 +88,11 @@ internal partial class SettingsWindow : Window
         displayedSize = panel.Size;
         if (!Current.ManualSize) {
             SetDimensions(panel.Size);
-            PanelHint.Text = "宽高随图标数量和可用空间自动调整。";
+            PanelHint.Text = Tr("AutoHint");
             return;
         }
-        PanelHint.Text = panel.Size == RequestedSize(Current) ? "横竖切换时自动对调宽高。"
-            : $"受图标或屏幕大小限制，实际为 {panel.Width:0} × {panel.Height:0} px。";
+        PanelHint.Text = panel.Size == RequestedSize(Current) ? Tr("ManualHint")
+            : Tr("LimitedSize", panel.Width, panel.Height);
     }
 
     void SetValues(DockAppearance values)
@@ -117,7 +135,7 @@ internal partial class SettingsWindow : Window
                 current = current with { PanelLength = current.Horizontal ? w : h, PanelDepth = current.Horizontal ? h : w };
             } else {
                 Save.IsEnabled = false;
-                PanelHint.Text = "宽度和高度都需要填写正整数。";
+                PanelHint.Text = Tr("InvalidSize");
             }
         }
         Current = current;
@@ -144,7 +162,7 @@ internal partial class SettingsWindow : Window
             }
         }
         catch (Exception ex) {
-            MessageBox.Show(this, ex.Message, "无法保存快捷栏设置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, Tr("SaveError"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         Close();

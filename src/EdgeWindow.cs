@@ -35,7 +35,7 @@ internal sealed class EdgeWindow : Window
         Folders = new(this);
         Preferred = shelf.MonitorId;
         Screen = Display.Select(Desktop.Screens(), Preferred);
-        Title = "侧边快捷栏";
+        Title = Tr("App");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

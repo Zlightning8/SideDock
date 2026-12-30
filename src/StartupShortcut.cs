@@ -15,12 +15,12 @@ internal sealed class StartupShortcut(string folder, string executable)
     internal bool IsEnabled()
     {
         if (!Path.IsPathFullyQualified(folder) || !Path.IsPathFullyQualified(executable))
-            throw new InvalidOperationException("无法定位 Windows 启动文件夹或程序路径。");
+            throw new InvalidOperationException(Tr("StartupPath"));
         if (!File.Exists(LinkPath)) return false;
         bool ours = Shell.WithShortcut<bool>(LinkPath, link =>
             string.Equals((string)link.TargetPath, executable, StringComparison.OrdinalIgnoreCase) &&
             string.IsNullOrEmpty((string)link.Arguments));
-        if (!ours) throw new IOException("启动文件夹中已有其他同名快捷方式，请先检查 SideDock.lnk。");
+        if (!ours) throw new IOException(Tr("StartupConflict"));
         return true;
     }
 
@@ -35,7 +35,7 @@ internal sealed class StartupShortcut(string folder, string executable)
         Shell.WithShortcut<bool>(LinkPath, link => {
             link.TargetPath = executable;
             link.WorkingDirectory = Path.GetDirectoryName(executable);
-            link.Description = "侧边快捷栏";
+            link.Description = Tr("App");
             link.Save();
             return true;
         });

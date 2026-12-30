@@ -9,8 +9,8 @@ namespace SideDock;
 
 internal record Display(string Id, string Device, Rect Bounds, Rect Work, bool Primary, double Dpi)
 {
-    internal string Label => $"屏幕 {Device.Replace(@"\\.\DISPLAY", "")}    {Bounds.Width:0} × {Bounds.Height:0}" +
-                             (Primary ? "   (主屏)" : "");
+    internal string Label => $"{Tr("Display")} {Device.Replace(@"\\.\DISPLAY", "")}    {Bounds.Width:0} × {Bounds.Height:0}" +
+                             (Primary ? $"   ({Tr("Primary")})" : "");
     internal double Right => Bounds.Right;
     static double Distance(Rect area, Point p, DockEdge edge) => edge switch {
         DockEdge.Top => p.Y - area.Top,
