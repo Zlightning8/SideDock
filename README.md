@@ -6,18 +6,18 @@ SideDock is an auto-hiding launcher for Windows. Move the pointer to a screen ed
 
 ## Download and launch
 
-Choose a Windows x64 package for v1.9.1 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
+Choose a Windows x64 package for v1.9.3 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
 
 | Package | When to choose it |
 | --- | --- |
-| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64.zip) | Recommended. Includes the runtime. |
-| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
+| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64.zip) | Recommended. Includes the runtime. |
+| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
 
 Extract the archive to a folder where you plan to keep the app, then double-click `SideDock.exe`. To upgrade, quit SideDock from the system tray and replace the executable in the same folder. Your shortcuts and settings stay in your Windows user profile.
 
 **On first launch**, the dock is empty and hidden. Move the pointer to the right edge of your primary display and wait about 150 ms for the add button. You can also click the tray icon or run the executable again to show the dock for about three seconds. SideDock leaves RocketDock unchanged. Starting with Windows is off by default.
 
-**Starting with v1.9.3**, SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If you downloaded v1.9.1 and see Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
+**Starting with v1.9.3**, SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If your interface is in Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
 
 ## Using the dock
 

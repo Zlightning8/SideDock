@@ -6,18 +6,18 @@ SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就�
 
 ## 下载与启动
 
-下表提供 v1.9.1 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
+下表提供 v1.9.3 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
 
 | 下载包 | 适用情况 |
 | --- | --- |
-| [完整版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64.zip) | 推荐。自带运行时，解压即可使用 |
-| [精简版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64-framework-dependent.zip) | 已安装 .NET 9 Windows 桌面运行时（x64） |
+| [完整版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64.zip) | 推荐。自带运行时，解压即可使用 |
+| [精简版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64-framework-dependent.zip) | 已安装 .NET 9 Windows 桌面运行时（x64） |
 
 解压到准备长期使用的文件夹，双击 `SideDock.exe`。升级时先从托盘菜单退出旧版，再替换原位置的程序文件。快捷方式列表和设置保存在用户目录中。
 
 首次启动时快捷栏为空，保持隐藏。默认停靠在右侧。把鼠标移到主屏最右边，停留约 150 毫秒就会看到添加入口。也可以单击托盘图标或再次运行程序，显示约 3 秒。程序不会修改 RocketDock，开机启动默认关闭。
 
-**从 v1.9.3 起**，首次启动、旧配置缺少语言设置或语言值无效时，程序默认使用英文。已保存的语言选择会保留。要切换到简体中文，右键托盘图标，选择 **Dock settings…**，在 **Language** 下点击“简体中文”，再点“保存”。上方提供的 v1.9.1 下载包仍默认使用简体中文。
+**从 v1.9.3 起**，首次启动、旧配置缺少语言设置或语言值无效时，程序默认使用英文。已保存的语言选择会保留。要切换到简体中文，右键托盘图标，选择 **Dock settings…**，在 **Language** 下点击“简体中文”，再点“保存”。
 
 ## 使用
 
