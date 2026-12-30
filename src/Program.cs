@@ -49,6 +49,8 @@ internal sealed class DesktopHost : IDisposable
     readonly Forms.ContextMenuStrip trayMenu = NewMenu();
     readonly Icon trayIcon;
     Forms.ContextMenuStrip? context;
+    readonly Forms.Timer menuWatch = new() { Interval = 15 };
+    bool mouseWasDown;
     internal SettingsWindow? Settings { get; private set; }
     bool modal;
     public DesktopHost(Library library, Shelf shelf, StartupShortcut? startup = null)
@@ -65,7 +67,12 @@ internal sealed class DesktopHost : IDisposable
         dock.IconProvider = icons.Get;
         dock.Skin = ReadSkin();
         dock.LaunchRequested += (_,e) => window.OpenItem(e.Item!);
-        dock.ContextRequested += (_,e) => MenuAtCursor(e);
+        dock.ContextRequested += (_,e) => ShowDockMenu(e, Forms.Cursor.Position);
+        window.Deactivated += (_,_) => {
+            if (context is { Visible: true }) context.Close(Forms.ToolStripDropDownCloseReason.AppFocusChange);
+        };
+        // A click on another non-activating surface need not change foreground windows.
+        menuWatch.Tick += (_,_) => CheckMenuPress(Forms.Cursor.Position, Desktop.MouseButtonDown);
         dock.FilesDropped += (_,e) => Try(() => Add(e.Paths.ToArray(), e.Index));
         dock.MoveRequested += (_,e) => Try(() => {
             Apply(this.shelf.Move(e.Source, e.Destination));
@@ -235,15 +242,40 @@ internal sealed class DesktopHost : IDisposable
     static Forms.ContextMenuStrip NewMenu() => new() {
         Font = new Font("Microsoft YaHei UI", 10), ShowImageMargin = false, ShowCheckMargin = true
     };
-    void MenuAtCursor(DockItemEventArgs item)
+    internal Forms.ContextMenuStrip ShowDockMenu(DockItemEventArgs item, System.Drawing.Point location)
     {
+        context?.Close();
         context?.Dispose();
         context = NewMenu();
         Build(context, item);
         window.Busy = true;
-        context.Closed += (_,_) => window.Busy = modal;
-        context.Show(Forms.Cursor.Position);
+        context.Closed += (_,_) => {
+            menuWatch.Stop();
+            window.Busy = modal;
+        };
+        // The edge window normally shows without activation. Give this explicit menu
+        // request a foreground owner so clicking back into the previous app dismisses it.
+        window.Activate();
+        context.Show(location);
+        mouseWasDown = Desktop.MouseButtonDown;
+        if (context.Visible) menuWatch.Start();
+        return context;
     }
+
+    internal void CheckMenuPress(System.Drawing.Point point, bool down)
+    {
+        bool pressed = down && !mouseWasDown;
+        mouseWasDown = down;
+        if (!pressed || context is not { Visible: true }) return;
+
+        // Each visible submenu is a separate window with its own screen coordinates.
+        bool ContainsPress(Forms.ToolStripDropDown menu) => menu.Bounds.Contains(point) ||
+            menu.Items.OfType<Forms.ToolStripDropDownItem>().Any(item =>
+                item.HasDropDownItems && item.DropDown.Visible && ContainsPress(item.DropDown));
+
+        if (!ContainsPress(context)) context.Close(Forms.ToolStripDropDownCloseReason.AppClicked);
+    }
+
     internal void Build(Forms.ContextMenuStrip menu, DockItemEventArgs? selection)
     {
         var items = menu.Items;
@@ -287,12 +319,14 @@ internal sealed class DesktopHost : IDisposable
 
     public void Dispose()
     {
+        menuWatch.Stop();
         if (!window.Dispatcher.HasShutdownStarted && window.IsLoaded) window.Close();
         tray.Visible = false;
         tray.Dispose();
         trayIcon.Dispose();
         trayMenu.Dispose();
         context?.Dispose();
+        menuWatch.Dispose();
         icons.Dispose();
     }
 }

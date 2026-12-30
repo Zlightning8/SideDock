@@ -95,6 +95,8 @@ internal static class Desktop
 
     internal static Point Cursor => GetCursorPos(out var p) ? new Point(p.X, p.Y) : new Point(-99999, -99999);
     internal static bool LeftDown => (GetAsyncKeyState(1) & 0x8000) != 0;
+    internal static bool MouseButtonDown => LeftDown || (GetAsyncKeyState(2) & 0x8000) != 0 ||
+        (GetAsyncKeyState(4) & 0x8000) != 0;
     internal static bool Cancel => (GetAsyncKeyState(27) & 0x8000) != 0;
     internal static void Prepare(Window window, bool clickThrough = false)
     {

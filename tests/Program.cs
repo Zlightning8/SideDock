@@ -42,6 +42,7 @@ internal static partial class Program
         Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
+            TestDockMenuDismissal();
             TestLanguages();
             TestManualLayout();
             TestManualSettings();
@@ -371,6 +372,58 @@ internal static partial class Program
         Check(dock.PanelBounds == panel && before.SequenceEqual(EdgePixels()), "unstable glass after zoom");
         Preview("zoom");
     }
+    static void TestDockMenuDismissal()
+    {
+        var store = new Library(Path.Combine(Temp, "menu-dismissal"));
+        var item = new Entry(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        var shelf = new Shelf(null, [item]);
+        store.Save(shelf);
+        using var host = new DesktopHost(store, shelf);
+        var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
+        var other = new Window { Title = "SideDock test", Width = 160, Height = 90,
+            ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        try {
+            other.Show();
+            other.Activate();
+            host.Show();
+            Pump(350);
+            Check(!window.IsActive, "revealing the dock stole focus");
+            var work = window.Screen.Work;
+            var position = new System.Drawing.Point((int)work.Left + 50, (int)work.Top + 70);
+            foreach (bool submenu in new[] { false, true }) {
+                var menu = host.ShowDockMenu(submenu ? new(0, item) : new(-1, null), position);
+                Pump(100);
+                Check(menu.Visible && window.Busy, "dock menu closed before outside interaction");
+                var screens = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == "固定屏幕");
+                if (submenu) {
+                    screens.ShowDropDown();
+                    Pump(100);
+                    Check(menu.Visible && screens.DropDown.Visible && window.Busy, "opening a submenu dismissed its parent");
+                }
+                other.Activate();
+                Pump(120);
+                Check(!menu.Visible && !screens.DropDown.Visible && !window.Busy,
+                    $"outside activation left menu open (submenu={submenu}, dock active={window.IsActive}, target active={other.IsActive})");
+            }
+            var root = host.ShowDockMenu(new(-1, null), position);
+            var pin = root.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(x => x.Text == "固定屏幕");
+            pin.ShowDropDown();
+            Pump(100);
+            var outside = new System.Drawing.Point((int)work.Right - 10, (int)work.Bottom - 10);
+            host.CheckMenuPress(outside, false);
+            Check(root.Visible && pin.DropDown.Visible, "moving outside dismissed the menu");
+            foreach (var bounds in new[] { root.Bounds, pin.DropDown.Bounds }) {
+                host.CheckMenuPress(new(bounds.Left + 10, bounds.Top + 10), true);
+                host.CheckMenuPress(outside, true);
+                host.CheckMenuPress(outside, false);
+                Check(root.Visible && pin.DropDown.Visible, "press inside menu or submenu dismissed it");
+            }
+            host.CheckMenuPress(outside, true);
+            Check(!root.Visible && !pin.DropDown.Visible && !window.Busy, "outside press without activation");
+            Check(store.Load().Items.SequenceEqual(shelf.Items), "dismissing a menu changed shortcuts");
+        } finally { other.Close(); }
+    }
+
     static void TestMenus()
     {
         var store = new Library(Path.Combine(Temp,"menu"));
