@@ -118,6 +118,36 @@ internal static partial class Program
         using (var stream = File.Create("artifacts/removal.png")) png.Save(stream);
         Pump(RemovalEffect.Duration - 300 + 180);
         Check(!edge.Removal.Playing && !edge.Removal.IsVisible, "removal animation did not end");
+        Check(dock.Skin == null, "desktop dock should use built-in glass");
+        TestSmoke(edge.Removal);
+    }
+
+    static void TestSmoke(RemovalEffect effect)
+    {
+        var smoke = new Smoke();
+        smoke.Measure(new Size(effect.Width, effect.Height));
+        smoke.Arrange(new Rect(0, 0, effect.Width, effect.Height));
+        int PeakAlpha(double progress)
+        {
+            smoke.Progress = progress;
+            smoke.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)effect.Width, (int)effect.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(smoke);
+            var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
+            bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
+            int peak = 0;
+            for (int i = 3; i < pixels.Length; i += 4)
+                peak = Math.Max(peak, pixels[i]);
+            return peak;
+        }
+        foreach (int iconSize in new[] { 24, 36, 96 }) {
+            smoke.Size = iconSize + 6;
+            Check(PeakAlpha(0) == 0, "smoke appeared before icon shrink");
+            int cloud = PeakAlpha(.3), wisps = PeakAlpha(.65), fading = PeakAlpha(.92);
+            Check(cloud > 180 && cloud > wisps && wisps > fading && fading > 0,
+                $"smoke opacity at {iconSize}px: {cloud}, {wisps}, {fading}");
+            Check(PeakAlpha(1) == 0, "smoke did not clear");
+        }
     }
 
     static void TestLibrary()
@@ -137,7 +167,6 @@ internal static partial class Program
         File.WriteAllText(store.FileName, "{");
         try { store.Load(); throw new Exception("overwrote invalid JSON"); }
         catch (System.Text.Json.JsonException) { Check(File.ReadAllText(store.FileName) == "{", "invalid config"); }
-        if (File.Exists(Rocket.Ini)) Console.WriteLine($"Readable RocketDock commands: {Rocket.Read(Rocket.Ini).Count}");
         var shortcut = Path.Combine(Temp, "测试.lnk");
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
         dynamic link = shell.CreateShortcut(shortcut);
@@ -296,7 +325,7 @@ internal static partial class Program
     static void TestControl()
     {
         var data = new ObservableCollection<Entry>();
-        var dock = new QuickDock { Items = data, Skin = DesktopHost.ReadSkin() };
+        var dock = new QuickDock { Items = data };
         var canvas = new Grid { Background = new LinearGradientBrush(Color.FromRgb(39, 74, 126), Color.FromRgb(107, 173, 183), 55) };
         canvas.Children.Add(dock);
         void SizeIt() {
@@ -432,19 +461,21 @@ internal static partial class Program
         store.Save(data);
         using var host = new DesktopHost(store,data);
         using var menu = new System.Windows.Forms.ContextMenuStrip();
-        host.Build(menu,null);
-        void CheckListMenu()
+        void CheckListMenu(DockItemEventArgs? selection, string source)
         {
+            host.Build(menu, selection);
             var names = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Select(i => i.Text).ToArray();
             Check(names.Contains(UiText.Tr("ImportMenu")) && names.Contains(UiText.Tr("ExportMenu")), "shortcut list commands");
             Check(!names.Any(n => n?.Contains("RocketDock") == true), "old RocketDock menu still visible");
+            Check(names.Count(n => n == UiText.Tr("SettingsMenu")) == 1 &&
+                menu.Items[^3] is System.Windows.Forms.ToolStripSeparator &&
+                menu.Items[^2].Text == UiText.Tr("SettingsMenu") &&
+                menu.Items[^1].Text == UiText.Tr("Exit"), $"{source} menu should end with settings and exit");
         }
-        CheckListMenu();
-        Check(menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Any(x => x.Text == UiText.Tr("SettingsMenu")), "tray settings");
-        host.Build(menu,new(0,item));
-        CheckListMenu();
+        CheckListMenu(null, "tray");
+        CheckListMenu(new(-1, null), "dock background");
+        CheckListMenu(new(0, item), "dock item");
         var list = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
-        Check(list.Any(x => x.Text == UiText.Tr("SettingsMenu")), "item settings");
         Check(list.Any(x => x.Text == UiText.Tr("PropertiesMenu")), "missing properties");
         var sub = list.Single(x => x.Text == UiText.Tr("Pin"));
         Check(sub.DropDownItems.Count == Desktop.Screens().Count+2, "pin choices");

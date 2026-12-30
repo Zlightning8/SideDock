@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -34,6 +35,9 @@ internal static partial class Program
             var editor = host.Settings!;
             var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
             Pump(400);
+            Check(editor.LanguageChoice.Items.Cast<KeyValuePair<string, string>>().SequenceEqual([
+                new("en-US", "English"), new("zh-CN", "简体中文"), new("zh-TW", "繁體中文"), new("ja-JP", "日本語")
+            ]), "language button order and labels");
             Check((string)editor.LanguageChoice.SelectedValue == "en-US" && editor.Title == "SideDock settings",
                 "default language");
             foreach (var (code, title, save) in new[] {

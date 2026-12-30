@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows;
-using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 
 namespace SideDock;
@@ -65,7 +64,6 @@ internal sealed class DesktopHost : IDisposable
         icons = new(window.Dispatcher, dock.InvalidateVisual);
         icons.Start();
         dock.IconProvider = icons.Get;
-        dock.Skin = ReadSkin();
         dock.LaunchRequested += (_,e) => window.OpenItem(e.Item!);
         dock.ContextRequested += (_,e) => ShowDockMenu(e, Forms.Cursor.Position);
         window.Deactivated += (_,_) => {
@@ -90,21 +88,6 @@ internal sealed class DesktopHost : IDisposable
         trayMenu.Closed += (_,_) => window.Busy = modal;
         Build(trayMenu, null);
         window.Start();
-    }
-
-    internal static BitmapImage? ReadSkin()
-    {
-        if (!File.Exists(Rocket.Skin)) return null;
-        try {
-            var skin = new BitmapImage();
-            skin.BeginInit();
-            skin.UriSource = new Uri(Rocket.Skin);
-            skin.CacheOption = BitmapCacheOption.OnLoad;
-            skin.Rotation = Rotation.Rotate270;
-            skin.EndInit();
-            skin.Freeze();
-            return skin;
-        } catch { return null; }
     }
 
     internal void Show() => window.Reveal(3200);
@@ -294,7 +277,6 @@ internal sealed class DesktopHost : IDisposable
         } else items.Add(Button(Tr("Show"), Show));
         items.Add(Button(Tr("AddShortcutMenu"), ChooseFiles));
         items.Add(Button(Tr("AddFolderMenu"), ChooseFolder));
-        items.Add(new Forms.ToolStripMenuItem(Tr("SettingsMenu"), null, (_,_) => OpenSettings()));
         var screens = new Forms.ToolStripMenuItem(Tr("Pin"));
         var primary = Button(Tr("FollowPrimary"), () => Apply(shelf with { MonitorId = null }));
         primary.Checked = shelf.MonitorId == null;
@@ -314,6 +296,7 @@ internal sealed class DesktopHost : IDisposable
         items.Add(Button(Tr("ExportMenu"), ExportList));
         items.Add(Button(Tr("ConfigFolder"), () => Shell.Reveal(library.FileName)));
         items.Add(new Forms.ToolStripSeparator());
+        items.Add(new Forms.ToolStripMenuItem(Tr("SettingsMenu"), null, (_,_) => OpenSettings()));
         items.Add(Button(Tr("Exit"), () => Application.Current.Shutdown()));
     }
 

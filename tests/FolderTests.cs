@@ -48,7 +48,6 @@ internal static partial class Program
         try {
             var dock = edge.Dock;
             dock.Appearance = new(36, 9, 1.6, 80);
-            dock.Skin = DesktopHost.ReadSkin();
             edge.Reveal();
             Pump(290);
             edge.Tick(new Point(-9999,-9999));
@@ -267,7 +266,6 @@ internal static partial class Program
         try {
             var dock = edge.Dock;
             WaitForNames(dock, "常用工具");
-            dock.Skin = DesktopHost.ReadSkin();
             var icons = saved.Items.ToDictionary(item => item, Shell.ReadIcon);
             dock.IconProvider = item => icons[item];
             edge.Reveal();

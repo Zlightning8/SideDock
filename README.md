@@ -8,22 +8,22 @@ SideDock is an auto-hiding launcher for Windows. Move the pointer to a screen ed
 
 ## Download and launch
 
-Choose a Windows x64 package for v1.9.3 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
+Choose a Windows x64 package for v1.9.4 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
 
 | Package | When to choose it |
 | --- | --- |
-| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64.zip) | Recommended. Includes the runtime. |
-| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.3/SideDock-v1.9.3-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
+| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64.zip) | Recommended. Includes the runtime. |
+| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
 
-Extract the archive to a folder where you plan to keep the app, then double-click `SideDock.exe`. To upgrade, quit SideDock from the system tray and replace the executable in the same folder. Your shortcuts and settings stay in your Windows user profile.
+Extract the archive to a folder where you plan to keep the app, then double-click `SideDock.exe`. To upgrade, quit SideDock from the system tray and extract the new package into the same folder, keeping the included licenses. Your shortcuts and settings stay in your Windows user profile.
 
 **On first launch**, the dock is empty and hidden. Move the pointer to the right edge of your primary display and wait about 150 ms for the add button. You can also click the tray icon or run the executable again to show the dock for about three seconds. SideDock leaves RocketDock unchanged. Starting with Windows is off by default.
 
-**Starting with v1.9.3**, SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If your interface is in Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
+SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If your interface is in Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
 
 ## Screenshots
 
-Click any screenshot to see it at full size.
+The dock and folder previews use sample shortcuts with custom icons. Click a screenshot for the full-size view.
 
 <table>
   <tr>
@@ -42,7 +42,13 @@ Click any screenshot to see it at full size.
 
 ## Using the dock
 
-- **Language** — Right-click the tray icon or a dock item and choose **Dock settings…**. Select **简体中文**, **繁體中文**, **English**, or **日本語**. Click **Save** to keep the change. **Cancel**, Esc, or closing the window restores the previous language. Switching languages preserves shortcut names, paths, and appearance. Native Windows dialog buttons follow the system language.
+Right-click the tray icon or an empty area of the dock to open this menu. **Dock settings…** sits directly above **Exit SideDock**. Right-clicking an item adds commands for that shortcut at the top.
+
+<p align="center">
+  <a href="docs/screenshots/en/menu.png"><img src="docs/screenshots/en/menu.png" alt="SideDock context menu with Dock settings immediately above Exit SideDock"></a>
+</p>
+
+- **Language** — Right-click the tray icon or a dock item and choose **Dock settings…**. Select **English**, **简体中文**, **繁體中文**, or **日本語**. Click **Save** to keep the change. **Cancel**, Esc, or closing the window restores the previous language. Switching languages preserves shortcut names, paths, and appearance. Native Windows dialog buttons follow the system language.
 - **Dock position** — In **Dock settings…**, choose **Top**, **Bottom**, **Left**, or **Right**. Preview the position immediately, then save or cancel. If the taskbar shares the edge, move the pointer to either the outer screen edge or the boundary between the taskbar and the work area.
 - **Dock size** — **Automatic** shows the current width and height. The first time you select **Manual**, the fields start with those dimensions. Enter a width and height to preview, then click **Save**. Switching from a side edge to the top or bottom turns an 80 × 600 dock into a 600 × 80 dock. Moving between left and right or between top and bottom keeps the dimensions unchanged.
 - **Display** — Right-click the tray icon and select **Choose display**. Follow the primary display or pick a monitor by number and physical resolution. The dock briefly appears on the selected screen. If RocketDock already occupies the same edge, use this menu to choose another display.
@@ -87,13 +93,13 @@ SideDock uses `SideDock.lnk` in the current user's Startup folder. Press Win + R
 
 ## Preview and adjust appearance
 
-Right-click the tray icon or a dock item and select **Dock settings…**, or run `SideDock.exe --settings`. The main dock and folder panels share icon size, spacing, hover magnification, skin, and transparency. Folder panels reserve room for labels and magnification. Both previews update as you move the sliders.
+Right-click the tray icon or a dock item and select **Dock settings…**, or run `SideDock.exe --settings`. The main dock and folder panels share icon size, spacing, hover magnification, background, and transparency. Folder panels reserve room for labels and magnification. Both previews update as you move the sliders.
 
 The folder preview uses the first eight dock entries and leaves real folders unchanged. An empty dock temporarily shows three system icons. While previewing, you cannot launch or drag items.
 
 | Setting | Options or range | Default |
 | --- | --- | --- |
-| Language | 简体中文, 繁體中文, English, 日本語 | English |
+| Language | English, 简体中文, 繁體中文, 日本語 | English |
 | Start with Windows | On, off | Off |
 | Dock position | Top, bottom, left, right | Right |
 | Dock size | Automatic or manual width and height in logical pixels | Automatic |
@@ -121,7 +127,7 @@ Select **Open settings folder** from the tray menu to find `%LOCALAPPDATA%\SideD
 
 With `MonitorId` set to `null`, the dock follows the primary display. Selecting a monitor stores its Windows device interface path, which distinguishes displays with identical resolutions. If the monitor disconnects, SideDock temporarily uses the primary display and switches back when the original returns. If a port or driver change alters the device ID, select the monitor again.
 
-SideDock can read the optional skin at `D:\Program Files\A1\RocketDock1-3-5\Skins\CrystalXP.net\bg.png`. It rotates or flips the skin to match the dock edge and draws it in slices. If the file is missing, SideDock uses a built-in translucent background. The background stays fixed on hover. Default icons grow from 50 to 80 WPF logical pixels over 200 ms. The dock slides in and out over 250 ms. The distribution includes no RocketDock skins or shortcuts.
+SideDock draws the translucent background and smoke animation itself. It no longer looks for RocketDock skins or animation files. You can still import shortcuts from a `Settings.ini` file you select. The background stays fixed on hover. Default icons grow from 50 to 80 WPF logical pixels over 200 ms. The dock slides in and out over 250 ms.
 
 ## Embed the WPF control
 
@@ -175,3 +181,15 @@ Install the .NET 9 SDK on Windows x64. Clone the repository, open PowerShell in 
 ```
 
 The script builds the solution, runs the tests, and publishes `dist/SideDock.exe`. The default single-file build requires the .NET 9 Desktop Runtime. Run `./build.ps1 -SelfContained` to bundle the runtime, or `dotnet run --project tests` to run only the tests.
+
+## License
+
+SideDock and the [QuickDock WPF control](controls) are available under the [MIT License](LICENSE). You can use, modify and distribute them in personal or commercial projects. Keep the copyright and license notice with copies or substantial portions of the software.
+
+## Acknowledgements
+
+Thanks to RocketDock for inspiring SideDock’s desktop launcher interactions. SideDock is an independent project and is not affiliated with RocketDock or its developers. All third-party product names, trademarks and icons belong to their respective owners.
+
+## Third-party notices
+
+See [Third-party notices](THIRD-PARTY-NOTICES.md) for .NET components, RocketDock compatibility and icon usage. The Windows ZIP packages include the applicable license files in `licenses/`.

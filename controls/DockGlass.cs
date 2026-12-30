@@ -5,9 +5,15 @@ using static SideDock.Controls.DockPaint;
 
 namespace SideDock.Controls;
 
-/// <summary>The same nine-slice background for the main dock and its companion panels.</summary>
+/// <summary>Shared glass for the dock and folder panels, with an optional host-supplied skin.</summary>
 public sealed class DockGlass : FrameworkElement
 {
+    static readonly Brush[] shadowLayers = [
+        Paint(0x0b000916), Paint(0x0a000916), Paint(0x08000916), Paint(0x07000916),
+        Paint(0x05000916), Paint(0x04000916), Paint(0x03000916), Paint(0x02000916)
+    ];
+    static readonly Brush frame = Paint(0xffb0bcc7), glass = Paint(0xfff2f8ff);
+    static readonly Pen highlight = new(Border, 1);
     DockAppearance style = DockAppearance.Default;
     ImageSource? image;
 
@@ -29,10 +35,10 @@ public sealed class DockGlass : FrameworkElement
     internal static void Draw(DrawingContext dc, Rect panel, DockAppearance appearance, ImageSource? skin)
     {
         dc.PushOpacity(1 - appearance.Transparency / 100d);
-        // Slice the rotated CrystalXP background so that the corners retain their original radius.
+        // Slice a custom bitmap so that the corners retain their original radius.
         if (skin is BitmapSource bitmap && bitmap.PixelWidth > 46 && bitmap.PixelHeight > 46) {
             // Skin pixels may themselves be translucent, including along slice seams.
-            dc.DrawRoundedRectangle(Paint(0xfff2f8ff), null, panel, 10, 10);
+            dc.DrawRoundedRectangle(glass, null, panel, 10, 10);
             double[] sx = [0, 20, bitmap.PixelWidth - 18, bitmap.PixelWidth];
             double[] sy = [0, 20, bitmap.PixelHeight - 20, bitmap.PixelHeight];
             double[] dx = [panel.Left - 10, panel.Left + 10, panel.Right - 5, panel.Right + 13];
@@ -46,12 +52,14 @@ public sealed class DockGlass : FrameworkElement
                 dc.DrawRectangle(brush, null, new Rect(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]));
             }
         } else {
-            var shadow = panel;
-            shadow.Offset(-2, 3);
-            dc.DrawRoundedRectangle(Shade, null, shadow, 12, 12);
-            dc.DrawRoundedRectangle(Paint(0xfff2fbff), null, panel, 12, 12);
+            // Keep the soft edge inside the same opacity group as the glass.
+            // Concentric contours avoid a bitmap blur on long, high-DPI docks.
+            for (int i = shadowLayers.Length; i > 0; i--)
+                dc.DrawRoundedRectangle(shadowLayers[i - 1], null, Rect.Inflate(panel, i, i), 10 + i, 10 + i);
+            dc.DrawRoundedRectangle(frame, null, panel, 10, 10);
+            dc.DrawRoundedRectangle(glass, null, Rect.Inflate(panel, -2, -2), 8, 8);
         }
-        dc.DrawRoundedRectangle(Mist, new Pen(Border, 1), panel, 10, 10);
+        dc.DrawRoundedRectangle(Mist, highlight, panel, 10, 10);
         dc.Pop();
     }
 }

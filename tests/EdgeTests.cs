@@ -88,7 +88,6 @@ internal static partial class Program
                 dock.Items = new[] { app, folder, app, app, folder, app };
                 dock.CaptionProvider = item => item.Title;
                 dock.IconProvider = item => icons[item];
-                dock.Skin = DesktopHost.ReadSkin();
                 window.Position();
                 Pump(55);
                 var center = dock.ItemCenter(1)!.Value;

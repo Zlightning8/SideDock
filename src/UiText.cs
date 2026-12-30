@@ -6,8 +6,8 @@ namespace SideDock;
 internal static class UiText
 {
     internal const string DefaultLanguage = "en-US";
-    internal static readonly Dictionary<string, string> Languages = new() {
-        ["zh-CN"] = "简体中文", ["zh-TW"] = "繁體中文", ["en-US"] = "English", ["ja-JP"] = "日本語"
+    internal static readonly OrderedDictionary<string, string> Languages = new() {
+        ["en-US"] = "English", ["zh-CN"] = "简体中文", ["zh-TW"] = "繁體中文", ["ja-JP"] = "日本語"
     };
     internal static string NormalizeLanguage(string? code) =>
         code != null && Languages.ContainsKey(code) ? code : DefaultLanguage;
