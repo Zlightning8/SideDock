@@ -67,19 +67,26 @@ internal static class Shell
         [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory factory);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr handle);
 
-    static BitmapSource? ReadCustom(string path)
+    internal static BitmapSource? ReadCustom(string path)
     {
+        if (FolderIcons.Find(path) is { } preset) return preset.Image;
+        if (!File.Exists(path)) return null;
+        using var stream = File.OpenRead(path);
         if (Path.GetExtension(path).ToLowerInvariant() == ".ico") {
-            using var stream = File.OpenRead(path);
             var frames = new IconBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames;
             foreach (var frame in frames.OrderByDescending(f => f.PixelWidth).ThenByDescending(f => f.Format.BitsPerPixel))
                 if (IconSizing.Fit(frame) is { } icon) return icon;
         } else if (Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg") {
+            // Bound the longer side before Fit pads a portrait or landscape image to a square.
+            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            int w = frame.PixelWidth, h = frame.PixelHeight;
+            stream.Position = 0;
             var image = new BitmapImage();
             image.BeginInit();
-            image.UriSource = new Uri(path);
+            image.StreamSource = stream;
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = 256;
+            if (w >= h) image.DecodePixelWidth = Math.Min(256, w);
+            else image.DecodePixelHeight = Math.Min(256, h);
             image.EndInit();
             return IconSizing.Fit(image);
         }
@@ -88,9 +95,9 @@ internal static class Shell
 
     internal static BitmapSource? ReadIcon(Entry item)
     {
-        if (item.IconPath is string icon && File.Exists(icon)) {
+        if (!string.IsNullOrEmpty(item.IconPath)) {
             try {
-                if (ReadCustom(icon) is { } custom) return custom;
+                if (ReadCustom(item.IconPath) is { } custom) return custom;
             } catch { /* Fall back to the shell icon. */ }
         }
         IShellItemImageFactory? factory = null;
@@ -149,7 +156,10 @@ internal sealed class Icons(Dispatcher dispatcher, Action refresh) : IDisposable
             foreach (var item in queue.GetConsumingEnumerable()) {
                 var icon = Shell.ReadIcon(item);
                 dispatcher.BeginInvoke(() => {
-                    if (images.ContainsKey(item)) { images[item] = icon; refresh(); }
+                    if (images.TryGetValue(item, out var current) && current == null) {
+                        images[item] = icon;
+                        refresh();
+                    }
                 });
             }
         }) { IsBackground = true, Name = "Shell icons" };
@@ -163,6 +173,11 @@ internal sealed class Icons(Dispatcher dispatcher, Action refresh) : IDisposable
             queue.Add(item);
         }
         return icon;
+    }
+    internal void Set(Entry item, ImageSource image)
+    {
+        images[item] = image;
+        refresh();
     }
     public void Trim(List<Entry> items)
     {

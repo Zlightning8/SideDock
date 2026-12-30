@@ -66,6 +66,9 @@ internal partial class FolderWindow : Window
         listing = new("", "文件夹预览", dock.Items.Take(8).Select(x => new FolderItem(x, false)).ToList());
         RenderPage();
         Reveal();
+        // A large preview on a small display must leave Save and Cancel accessible.
+        if (Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } editor)
+            Desktop.Raise(editor);
     }
 
     void Configure(Display display, Point anchorOnScreen, QuickDock dock, bool preview)
@@ -81,12 +84,18 @@ internal partial class FolderWindow : Window
         screen = display;
         anchor = anchorOnScreen;
         history.Clear();
-        double available = (anchor.X - screen.Work.Left) / screen.Dpi;
+        var work = screen.Work;
+        double available = (Appearance.Edge switch {
+            DockEdge.Left => work.Right - anchor.X, DockEdge.Right => anchor.X - work.Left, _ => work.Width
+        }) / screen.Dpi;
+        double availableHeight = (Appearance.Edge switch {
+            DockEdge.Top => work.Bottom - anchor.Y, DockEdge.Bottom => anchor.Y - work.Top, _ => work.Height
+        }) / screen.Dpi;
         double margin = 24 + 2 * Appearance.Padding;
         Tiles.Columns = Math.Clamp((int)((available - margin) / TileWidth), 1, 4);
         Tiles.Width = TileWidth * Tiles.Columns;
         Width = Math.Max(250, margin + Tiles.Width);
-        maxRows = Math.Clamp((int)((screen.Work.Height / screen.Dpi - FrameHeight) / TileHeight), 1, 4);
+        maxRows = Math.Clamp((int)((availableHeight - FrameHeight) / TileHeight), 1, 4);
         Height = FrameHeight + TileHeight;
     }
 
@@ -104,8 +113,14 @@ internal partial class FolderWindow : Window
     {
         double w = Math.Ceiling(Width * screen.Dpi), h = Math.Ceiling(Height * screen.Dpi);
         var work = screen.Work;
-        double left = Math.Max(work.Left, anchor.X - w);
-        double top = Math.Max(work.Top, Math.Min(work.Bottom - h, anchor.Y - h / 2));
+        double left = Appearance.Edge switch {
+            DockEdge.Left => anchor.X, DockEdge.Right => anchor.X - w, _ => anchor.X - w / 2
+        };
+        double top = Appearance.Edge switch {
+            DockEdge.Top => anchor.Y, DockEdge.Bottom => anchor.Y - h, _ => anchor.Y - h / 2
+        };
+        left = Math.Max(work.Left, Math.Min(work.Right - w, left));
+        top = Math.Max(work.Top, Math.Min(work.Bottom - h, top));
         ScreenBounds = new Rect(Math.Round(left), Math.Round(top), w, h);
         Desktop.Position(this, ScreenBounds.Left, ScreenBounds.Top, w, h);
     }

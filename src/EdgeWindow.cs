@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -25,6 +28,7 @@ internal sealed class EdgeWindow : Window
     internal bool Busy { get => busy || Dock.PreviewHover; set => busy = value; }
     double progress, from, target, started, insideAt, edgeAt = -1, holdUntil;
     bool closed;
+    readonly Dictionary<string, string?> folderNames = new(StringComparer.OrdinalIgnoreCase);
 
     public EdgeWindow(Shelf shelf)
     {
@@ -39,7 +43,11 @@ internal sealed class EdgeWindow : Window
         ShowInTaskbar = ShowActivated = false;
         Topmost = true;
         Width = Height = 1;
-        Dock.Items = shelf.Items;
+        Dock.CaptionProvider = item => {
+            var name = folderNames.GetValueOrDefault(item.Path);
+            return name == null || string.IsNullOrWhiteSpace(item.Title) ? name : item.Title;
+        };
+        SetItems(shelf.Items);
         Dock.Appearance = shelf.Appearance;
         Dock.DragOutside += (_,e) => Removal.Follow(Dock.PointToScreen(e.Position), e.Item,
             Dock.IconProvider?.Invoke(e.Item), Dock.Appearance);
@@ -59,6 +67,28 @@ internal sealed class EdgeWindow : Window
     }
 
     internal void Start() => timer.Start();
+
+    internal void SetItems(IReadOnlyList<Entry> items)
+    {
+        Dock.Items = items;
+        var paths = items.Select(item => item.Path).ToHashSet(folderNames.Comparer);
+        foreach (var old in folderNames.Keys.Where(path => !paths.Contains(path)).ToArray())
+            folderNames.Remove(old);
+        paths.ExceptWith(folderNames.Keys);
+        if (paths.Count == 0) return;
+        // Resolve saved entries and folder shortcuts off the UI thread, never during painting.
+        _ = Task.Run(() => {
+            var names = paths.ToDictionary(path => path, path =>
+                FolderCatalog.Resolve(path) is string folder ? FolderCatalog.NameOf(folder) : null);
+            Dispatcher.BeginInvoke(() => {
+                if (closed || Dock.Items != items) return;
+                foreach (var (path, name) in names) folderNames[path] = name;
+                if (names.Values.All(name => name == null)) return;
+                Dock.Refresh();
+                Position();
+            });
+        });
+    }
     void OnChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => {
         if (closed) return;
         displayDelay.Stop();
@@ -80,17 +110,34 @@ internal sealed class EdgeWindow : Window
         if (!Dock.PreviewHover) Folders.Dismiss();
         var work = Screen.Work;
         double dpi = Screen.Dpi;
-        Dock.Measure(new Size(work.Width / dpi * .87, work.Height / dpi * .9));
-        Width = Dock.DesiredSize.Width;
-        Height = Dock.DesiredSize.Height;
-        var w = Math.Ceiling(Width * dpi);
-        var h = Math.Ceiling(Height * dpi);
-        var left = work.Right - w;
-        var top = work.Top + (work.Height - h) / 2;
+        var available = new Size(work.Width / dpi, work.Height / dpi);
+        Dock.Measure(Dock.Appearance.ManualSize ? available : new Size(available.Width * .87, available.Height * .9));
+        // Setting Width can synchronously remeasure the dock against the old window height.
+        // Keep both dimensions from the same work-area measurement.
+        var desired = Dock.DesiredSize;
+        Width = desired.Width;
+        Height = desired.Height;
+        var w = Math.Ceiling(desired.Width * dpi);
+        var h = Math.Ceiling(desired.Height * dpi);
+        var edge = Dock.Appearance.Edge;
+        var left = edge switch {
+            DockEdge.Left => work.Left, DockEdge.Right => work.Right - w, _ => work.Left + (work.Width - w) / 2
+        };
+        var top = edge switch {
+            DockEdge.Top => work.Top, DockEdge.Bottom => work.Bottom - h, _ => work.Top + (work.Height - h) / 2
+        };
         Desktop.Position(this, left, top, w, h);
         // A DPI change may have applied the system's suggested rectangle during SetWindowPos.
         Desktop.Position(this, left, top, w, h);
-        slide.X = (1 - progress) * Width;
+        MoveSlide();
+    }
+
+    void MoveSlide()
+    {
+        var edge = Dock.Appearance.Edge;
+        double offset = (1 - progress) * (28 + (Dock.Appearance.Horizontal ? Dock.PanelBounds.Height : Dock.PanelBounds.Width));
+        slide.X = edge switch { DockEdge.Left => -offset, DockEdge.Right => offset, _ => 0 };
+        slide.Y = edge switch { DockEdge.Top => -offset, DockEdge.Bottom => offset, _ => 0 };
     }
 
     internal void Preview(DockAppearance appearance)
@@ -98,8 +145,7 @@ internal sealed class EdgeWindow : Window
         var previous = Dock.Appearance;
         if (previous == appearance) return;
         Dock.Appearance = appearance;
-        if (previous.IconSize != appearance.IconSize || previous.Spacing != appearance.Spacing ||
-            previous.HoverScale != appearance.HoverScale) Position();
+        if (previous with { Transparency = appearance.Transparency } != appearance) Position();
     }
 
     internal void Reveal(int holdMs = 1800)
@@ -127,7 +173,7 @@ internal sealed class EdgeWindow : Window
     internal void Tick(Point cursor)
     {
         double now = watch.Elapsed.TotalMilliseconds;
-        bool edge = Screen.AtEdge(cursor);
+        bool edge = Screen.AtEdge(cursor, Dock.Appearance.Edge);
         if (edge && edgeAt < 0) edgeAt = now;
         if (!edge) edgeAt = -1;
         if (Dock.IsInteracting && Desktop.Cancel) Dock.ResetInteraction();
@@ -139,7 +185,7 @@ internal sealed class EdgeWindow : Window
         else if (Busy || Dock.IsInteracting || progress < 1 || target == 0) Folders.Dismiss();
         else if (Folders.Track(cursor, now, Desktop.Cancel)) insideAt = now;
         var local = PointFromScreen(cursor);
-        bool corridor = Screen.Bounds.Contains(cursor) && cursor.X >= Screen.Work.Right - 22 * Screen.Dpi;
+        bool corridor = Screen.NearEdge(cursor, Dock.Appearance.Edge);
         if (Busy || Dock.IsInteracting || corridor || Dock.ContainsPointer(local, 6)) {
             insideAt = now;
             if (target == 0 && !Busy) Change(1, now);
@@ -149,7 +195,7 @@ internal sealed class EdgeWindow : Window
         double t = Math.Clamp((now - started) / (250 * Math.Abs(target - from)), 0, 1);
         progress = from + (target - from) * (target > from ? 1 - Math.Pow(1 - t, 3) : t * t);
         if (t >= 1) progress = target;
-        slide.X = (1 - progress) * (Dock.PanelBounds.Width + 28);
+        MoveSlide();
         Opacity = Math.Min(1, progress * 2);
         if (target == 0 && t >= 1) Hide();
         if (t >= 1) timer.Interval = TimeSpan.FromMilliseconds(progress == 0 ? 50 : 35);

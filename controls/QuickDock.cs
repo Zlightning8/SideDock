@@ -31,7 +31,7 @@ public sealed class DockDragEventArgs(Entry item, Point position) : EventArgs
     public Point Position { get; } = position;
 }
 
-/// <summary>A right-aligned WPF launcher surface. The host owns the item list and all side effects.</summary>
+/// <summary>An edge-aligned WPF launcher surface. The host owns the item list and all side effects.</summary>
 public sealed partial class QuickDock : FrameworkElement
 {
     public event EventHandler<DockItemEventArgs>? LaunchRequested;
@@ -69,6 +69,11 @@ public sealed partial class QuickDock : FrameworkElement
     }
 
     public Func<Entry, ImageSource?>? IconProvider { get; set; }
+    /// <summary>Optional text below an icon. Call Refresh after changing the provider or its data.</summary>
+    public Func<Entry, string?>? CaptionProvider { get; set; }
+    readonly Dictionary<int, string> names = [];
+    readonly Dictionary<int, DrawingGroup> captions = [];
+    Func<int, bool>? HasCaption => names.Count == 0 ? null : names.ContainsKey;
     public ImageSource? Skin { get; set; }
     public Rect PanelBounds => layout.Panel;
     public bool IsInteracting => pressed >= 0 || incoming;
@@ -86,7 +91,7 @@ public sealed partial class QuickDock : FrameworkElement
     readonly Layout layout = new();
     readonly DispatcherTimer frames;
     readonly Stopwatch clock = Stopwatch.StartNew();
-    double[] zooms = [], startZooms = [];
+    int FocusIndex => preview && hover < 0 ? layout.First + Math.Min(layout.Rows - 1, 1) : hover;
     long zoomStart = -1000, bounceStart = -1000;
     int hover = -1, pressed = -1, bouncing = -1, insertion = -1, page;
     Point down, pointer;
@@ -125,29 +130,38 @@ public sealed partial class QuickDock : FrameworkElement
         if (IsMouseCaptured) ReleaseMouseCapture();
         Cursor = null;
         frames.Stop();
-        Array.Clear(zooms);
+        layout.StartHover(FocusIndex);
+        layout.Animate(1);
         zoomStart = bounceStart = -1000;
         InvalidateVisual();
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        names.Clear();
+        if (CaptionProvider != null) {
+            for (int i = 0; i < Items.Count; i++) {
+                if (CaptionProvider(Items[i]) is not { Length: > 0 } name) continue;
+                names[i] = name;
+            }
+        }
         var model = new Layout { Style = Appearance };
         model.Measure(Items.Count, double.IsInfinity(availableSize.Width) ? 1200 : availableSize.Width,
-            double.IsInfinity(availableSize.Height) ? 900 : availableSize.Height, page);
+            double.IsInfinity(availableSize.Height) ? 900 : availableSize.Height, page, HasCaption);
         return new Size(model.Width, model.Height);
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (!dirty && finalSize == RenderSize) return finalSize;
         layout.Style = Appearance;
-        layout.Measure(Items.Count, finalSize.Width, finalSize.Height, page);
+        layout.Measure(Items.Count, finalSize.Width, finalSize.Height, page, HasCaption);
         layout.Width = finalSize.Width;
         layout.Height = finalSize.Height;
         layout.Arrange();
+        captions.Clear();
+        foreach (var cell in layout.Cells)
+            if (cell.Captioned) captions[cell.Index] = CreateCaption(names[cell.Index]);
         page = layout.Page;
-        zooms = new double[layout.Count];
-        startZooms = new double[layout.Count];
         dirty = false;
         ResetInteraction();
         return finalSize;
@@ -156,7 +170,7 @@ public sealed partial class QuickDock : FrameworkElement
     {
         if (next == hover) return;
         hover = next;
-        zooms.CopyTo(startZooms, 0);
+        layout.StartHover(FocusIndex);
         zoomStart = clock.ElapsedMilliseconds;
         frames.Start();
         InvalidateVisual();
@@ -166,8 +180,7 @@ public sealed partial class QuickDock : FrameworkElement
         long now = clock.ElapsedMilliseconds;
         double t = Math.Clamp((now - zoomStart) / (double)DockAppearance.HoverMilliseconds, 0, 1);
         double mix = 1 - Math.Pow(1 - t, 3);
-        for (int i = 0; i < zooms.Length; i++)
-            zooms[i] = startZooms[i] * (1 - mix) + layout.Lens(i, hover) * mix;
+        layout.Animate(mix);
         if (now - bounceStart > 440) bouncing = -1;
         if (t >= 1 && bouncing == -1) frames.Stop();
         InvalidateVisual();
@@ -286,7 +299,10 @@ public sealed partial class QuickDock : FrameworkElement
         e.Effects = !incoming ? DragDropEffects.None :
             e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.Copy;
         insertion = incoming ? layout.Hit(p) : -1;
-        if (insertion >= 0 && p.Y >= layout.Cells[insertion - layout.First].Center.Y) insertion++;
+        if (insertion >= 0) {
+            var center = layout.Cells[insertion - layout.First].Center;
+            if (Appearance.Horizontal ? p.X >= center.X : p.Y >= center.Y) insertion++;
+        }
         e.Handled = true;
         InvalidateVisual();
     }

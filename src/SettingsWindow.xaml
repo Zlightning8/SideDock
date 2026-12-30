@@ -64,10 +64,64 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
+        <Style x:Key="EdgeChoice" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Frame" Background="#F4F7FB" CornerRadius="6"
+                                BorderThickness="1" BorderBrush="#DFE7F2" Padding="0,6">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#2073EA"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="#1869DF"/>
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#1869DF"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="Separator" TargetType="Border">
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Margin" Value="0,13"/>
+            <Setter Property="Margin" Value="0,10"/>
             <Setter Property="Background" Value="#EDF1F6"/>
+        </Style>
+        <Style x:Key="Dimension" TargetType="TextBox">
+            <Setter Property="IsEnabled" Value="{Binding IsChecked, ElementName=ManualSize}"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MaxLength" Value="9"/>
+            <Setter Property="Foreground" Value="#125BC4"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#B5C8E0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6"
+                                BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ScrollViewer x:Name="PART_ContentHost"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="#2073EA"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#657891"/>
+                    <Setter Property="Background" Value="#F4F7FB"/>
+                    <Setter Property="BorderBrush" Value="#E0E7F0"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
       </ResourceDictionary>
     </Window.Resources>
@@ -75,7 +129,7 @@
         <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="快捷栏外观" FontWeight="SemiBold" FontSize="21"/>
-                <TextBlock Text="快捷栏和文件夹面板共用以下设置，可在右侧实时预览。" FontSize="13" Foreground="#526680" Margin="0,6,0,0"/>
+                <TextBlock Text="鼠标移到所选屏幕边缘即可唤出快捷栏。" FontSize="13" Foreground="#526680" Margin="0,6,0,0"/>
             </StackPanel>
             <Border VerticalAlignment="Top" HorizontalAlignment="Right" CornerRadius="12"
                     Background="#DDF5ED" Padding="10,4" Margin="0,2,0,0">
@@ -98,6 +152,35 @@
           <StackPanel>
             <Border CornerRadius="12" Background="White" BorderThickness="1" BorderBrush="#E0E7F0" Padding="20,17">
                 <StackPanel>
+                    <TextBlock Text="停靠位置"/>
+                    <UniformGrid Columns="4" Margin="-2,10,-2,0">
+                        <RadioButton x:Name="EdgeTop" Content="上方" Style="{StaticResource EdgeChoice}"/>
+                        <RadioButton x:Name="EdgeBottom" Content="下方" Style="{StaticResource EdgeChoice}"/>
+                        <RadioButton x:Name="EdgeLeft" Content="左侧" Style="{StaticResource EdgeChoice}"/>
+                        <RadioButton x:Name="EdgeRight" Content="右侧" Style="{StaticResource EdgeChoice}"/>
+                    </UniformGrid>
+                    <Border Style="{StaticResource Separator}"/>
+                    <Grid>
+                        <TextBlock Text="容器尺寸" VerticalAlignment="Center"/>
+                        <UniformGrid Columns="2" Width="200" HorizontalAlignment="Right" Margin="0,0,-2,0">
+                            <RadioButton x:Name="AutoSize" Content="自动调整" Style="{StaticResource EdgeChoice}"/>
+                            <RadioButton x:Name="ManualSize" Content="手动调整" Style="{StaticResource EdgeChoice}"/>
+                        </UniformGrid>
+                    </Grid>
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <DockPanel Margin="0,0,14,0">
+                            <TextBlock Text="宽度" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="px" VerticalAlignment="Center" Foreground="#657891" Margin="7,0,0,0"/>
+                            <TextBox x:Name="PanelWidth" Style="{StaticResource Dimension}" AutomationProperties.Name="容器宽度"/>
+                        </DockPanel>
+                        <DockPanel Margin="14,0,0,0">
+                            <TextBlock Text="高度" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="px" VerticalAlignment="Center" Foreground="#657891" Margin="7,0,0,0"/>
+                            <TextBox x:Name="PanelHeight" Style="{StaticResource Dimension}" AutomationProperties.Name="容器高度"/>
+                        </DockPanel>
+                    </UniformGrid>
+                    <TextBlock x:Name="PanelHint" Margin="0,6,0,0" FontSize="12" Foreground="#526680" TextWrapping="Wrap"/>
+                    <Border Style="{StaticResource Separator}"/>
                     <Grid><TextBlock Text="图标大小"/><TextBlock x:Name="SizeValue" Style="{StaticResource ValueLabel}"/></Grid>
                     <Slider x:Name="IconSize" Minimum="24" Maximum="96" TickFrequency="1" SmallChange="1" LargeChange="8" AutomationProperties.Name="图标大小"/>
                     <Border Style="{StaticResource Separator}"/>

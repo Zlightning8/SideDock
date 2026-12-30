@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 
@@ -11,8 +12,9 @@ internal partial class SettingsWindow : Window
     readonly StartupShortcut startup;
     readonly bool initialStartup;
     bool loading;
+    Size displayedSize = Size.Empty;
 
-    internal SettingsWindow(Display screen, DockAppearance initial, StartupShortcut startup, Action<DockAppearance> preview,
+    internal SettingsWindow(Display screen, QuickDock dock, StartupShortcut startup, Action<DockAppearance> preview,
                             Action<DockAppearance> save)
     {
         InitializeComponent();
@@ -28,34 +30,97 @@ internal partial class SettingsWindow : Window
         }
         MaxHeight = screen.Work.Height / screen.Dpi - 24;
         Width = Math.Min(Width, screen.Work.Width / screen.Dpi - 24);
-        SetValues(initial);
+        SetValues(dock.Appearance);
+        foreach (var button in new[] { EdgeTop, EdgeBottom, EdgeLeft, EdgeRight, AutoSize, ManualSize })
+            button.Checked += (_,_) => { if (!loading) UpdatePreview(); };
+        foreach (var input in new[] { PanelWidth, PanelHeight }) {
+            input.TextChanged += (_,_) => { if (!loading) UpdatePreview(); };
+            input.GotKeyboardFocus += (_,_) => input.SelectAll();
+        }
+        // Read the actual arranged panel, including changes from folder captions and monitor scaling.
+        LayoutUpdated += (_,_) => ShowActualSize(dock.PanelBounds);
         foreach (var slider in new[] { IconSize, Spacing, Scale, Transparency })
             slider.ValueChanged += (_,_) => { if (!loading) UpdatePreview(); };
         Loaded += (_,_) => {
             var work = screen.Work;
             double w = ActualWidth * screen.Dpi, h = ActualHeight * screen.Dpi;
-            double left = work.Left + Math.Max(12, Math.Min((work.Width - w) / 2, work.Width - w - 410 * screen.Dpi));
+            double left = work.Left + (work.Width - w) / 2;
             Desktop.Position(this, left, work.Top + (work.Height - h) / 2, w, h);
         };
     }
 
-    internal DockAppearance Current => new((int)IconSize.Value, (int)Spacing.Value,
-        Scale.Value / 100, (int)Transparency.Value);
+    internal DockAppearance Current { get; private set; } = DockAppearance.Default;
+
+    static Size RequestedSize(DockAppearance style) => style.Horizontal
+        ? new Size(style.PanelLength, style.PanelDepth) : new Size(style.PanelDepth, style.PanelLength);
+
+    void SetDimensions(Size size) => SetDimensions($"{size.Width:0}", $"{size.Height:0}");
+
+    void SetDimensions(string width, string height)
+    {
+        loading = true;
+        PanelWidth.Text = width;
+        PanelHeight.Text = height;
+        loading = false;
+    }
+
+    void ShowActualSize(Rect panel)
+    {
+        if (!IsVisible || panel.Width <= 0 || panel.Height <= 0 || !Save.IsEnabled || displayedSize == panel.Size) return;
+        displayedSize = panel.Size;
+        if (!Current.ManualSize) {
+            SetDimensions(panel.Size);
+            PanelHint.Text = "宽高随图标数量和可用空间自动调整。";
+            return;
+        }
+        PanelHint.Text = panel.Size == RequestedSize(Current) ? "横竖切换时自动对调宽高。"
+            : $"受图标或屏幕大小限制，实际为 {panel.Width:0} × {panel.Height:0} px。";
+    }
 
     void SetValues(DockAppearance values)
     {
         loading = true;
+        var selected = values.Edge switch {
+            DockEdge.Top => EdgeTop, DockEdge.Bottom => EdgeBottom, DockEdge.Left => EdgeLeft, _ => EdgeRight
+        };
+        selected.IsChecked = true;
         IconSize.Value = values.IconSize;
         Spacing.Value = values.Spacing;
         Scale.Value = Math.Round(values.HoverScale * 100);
         Transparency.Value = values.Transparency;
+        (values.ManualSize ? ManualSize : AutoSize).IsChecked = true;
+        Current = values;
         loading = false;
+        if (values.ManualSize) SetDimensions(RequestedSize(values));
         UpdatePreview();
     }
 
     void UpdatePreview()
     {
-        var current = Current;
+        var current = Current with {
+            IconSize = (int)IconSize.Value, Spacing = (int)Spacing.Value,
+            HoverScale = Scale.Value / 100, Transparency = (int)Transparency.Value,
+            Edge = EdgeTop.IsChecked == true ? DockEdge.Top : EdgeBottom.IsChecked == true ? DockEdge.Bottom :
+                EdgeLeft.IsChecked == true ? DockEdge.Left : DockEdge.Right,
+            ManualSize = ManualSize.IsChecked == true
+        };
+        displayedSize = Size.Empty;
+        if (current.ManualSize && !Current.ManualSize && current.PanelLength > 0 && current.PanelDepth > 0)
+            SetDimensions(RequestedSize(current));
+        else if (current.Horizontal != Current.Horizontal)
+            SetDimensions(PanelHeight.Text, PanelWidth.Text);
+        Save.IsEnabled = true;
+        if (current.ManualSize) {
+            static bool Positive(string text, out int value) =>
+                int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
+            if (Positive(PanelWidth.Text, out int w) && Positive(PanelHeight.Text, out int h)) {
+                current = current with { PanelLength = current.Horizontal ? w : h, PanelDepth = current.Horizontal ? h : w };
+            } else {
+                Save.IsEnabled = false;
+                PanelHint.Text = "宽度和高度都需要填写正整数。";
+            }
+        }
+        Current = current;
         SizeValue.Text = $"{current.IconSize} px";
         SpacingValue.Text = $"{current.Spacing} px";
         ScaleValue.Text = $"{current.HoverScale:0.00} ×";
@@ -67,6 +132,7 @@ internal partial class SettingsWindow : Window
     void Dismiss(object sender, RoutedEventArgs e) => Close();
     void Commit(object sender, RoutedEventArgs e)
     {
+        if (!Save.IsEnabled) return;
         bool enabled = LaunchOnLogin.IsChecked == true;
         bool change = LaunchOnLogin.IsEnabled && enabled != initialStartup;
         try {

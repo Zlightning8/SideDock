@@ -105,7 +105,7 @@ internal sealed class DesktopHost : IDisposable
         if (Settings != null) { Settings.Activate(); return; }
         if (modal) return;
         Try(() => {
-            var editor = new SettingsWindow(window.Screen, shelf.Appearance, startup, window.Preview, value => {
+            var editor = new SettingsWindow(window.Screen, window.Dock, startup, window.Preview, value => {
                 if (shelf.Appearance == value) return;
                 var updated = shelf with { Appearance = value };
                 library.Save(updated);
@@ -149,7 +149,7 @@ internal sealed class DesktopHost : IDisposable
         bool moved = next.MonitorId != shelf.MonitorId;
         shelf = next;
         icons.Trim(shelf.Items);
-        window.Dock.Items = shelf.Items;
+        window.SetItems(shelf.Items);
         if (moved) window.RefreshScreen(shelf.MonitorId);
         else window.Position();
         window.Reveal(moved ? 2500 : 750);
@@ -174,6 +174,21 @@ internal sealed class DesktopHost : IDisposable
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "添加文件夹到快捷栏", Multiselect = true };
         if (dialog.ShowDialog() == true) Add(dialog.FolderNames, shelf.Items.Count);
+    }
+    void ChangeIcon(Entry item)
+    {
+        var dialog = new IconWindow(window.Screen, item, icons.Get(item));
+        if (dialog.ShowDialog() != true) return;
+        int index = shelf.Items.IndexOf(item);
+        if (index < 0) return;
+        var updated = item with { IconPath = dialog.IconPath };
+        if (updated != item) {
+            var items = shelf.Items.ToList();
+            items[index] = updated;
+            Apply(shelf with { Items = items });
+        }
+        // Re-selecting a file after editing it should also refresh the cached image.
+        if (dialog.Preview.Source is { } image) icons.Set(updated, image);
     }
     void ExportList()
     {
@@ -227,6 +242,7 @@ internal sealed class DesktopHost : IDisposable
         if (selection?.Item is Entry item) {
             items.Add(Button("打开", () => Shell.Open(item)));
             items.Add(Button("打开所在文件夹", () => Shell.Reveal(item.Path)));
+            items.Add(Button("更改图标…", () => ChangeIcon(item)));
             items.Add(Button("属性…", () => new DetailsWindow(item, icons.Get(item), window.Screen).ShowDialog()));
             items.Add(Button("从快捷栏移除", () => {
                 int index = shelf.Items.IndexOf(item);

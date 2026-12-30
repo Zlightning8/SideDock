@@ -12,8 +12,23 @@ internal record Display(string Id, string Device, Rect Bounds, Rect Work, bool P
     internal string Label => $"屏幕 {Device.Replace(@"\\.\DISPLAY", "")}    {Bounds.Width:0} × {Bounds.Height:0}" +
                              (Primary ? "   (主屏)" : "");
     internal double Right => Bounds.Right;
-    internal bool AtEdge(Point cursor) => Bounds.Contains(cursor) && cursor.X < Right &&
-        cursor.X >= Right - Math.Ceiling(2 * Dpi) && cursor.Y < Bounds.Bottom;
+    static double Distance(Rect area, Point p, DockEdge edge) => edge switch {
+        DockEdge.Top => p.Y - area.Top,
+        DockEdge.Bottom => area.Bottom - 1 - p.Y,
+        DockEdge.Left => p.X - area.Left,
+        _ => area.Right - 1 - p.X
+    };
+    bool OnScreen(Point p) => Bounds.Contains(p) && p.X < Bounds.Right && p.Y < Bounds.Bottom;
+    internal bool AtEdge(Point cursor, DockEdge edge = DockEdge.Right)
+    {
+        if (!OnScreen(cursor)) return false;
+        // Support both the physical edge and the boundary above a taskbar.
+        double band = Math.Ceiling(2 * Dpi);
+        double workDistance = Distance(Work, cursor, edge);
+        return Distance(Bounds, cursor, edge) < band || workDistance >= 0 && workDistance < band;
+    }
+    internal bool NearEdge(Point cursor, DockEdge edge) =>
+        OnScreen(cursor) && Distance(Work, cursor, edge) < 22 * Dpi;
 
     internal static Display Select(List<Display> all, string? preferred) =>
         all.FirstOrDefault(s => s.Id.Equals(preferred, StringComparison.OrdinalIgnoreCase))
@@ -91,4 +106,6 @@ internal static class Desktop
         SetWindowPos(new WindowInteropHelper(window).Handle, new IntPtr(-1),
             (int)Math.Round(left), (int)Math.Round(top), (int)Math.Ceiling(width), (int)Math.Ceiling(height), 0x10);
     }
+    internal static void Raise(Window window) =>
+        SetWindowPos(new WindowInteropHelper(window).Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
 }

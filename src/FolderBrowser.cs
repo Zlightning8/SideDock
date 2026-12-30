@@ -15,11 +15,24 @@ internal sealed class FolderBrowser(EdgeWindow host)
     internal FolderWindow? Panel { get; private set; }
     internal bool Visible => Panel?.IsVisible == true;
 
+    Point Anchor(Point center)
+    {
+        var dock = host.Dock;
+        var p = dock.PanelBounds;
+        return dock.PointToScreen(dock.Appearance.Edge switch {
+            DockEdge.Left => new(p.Right, center.Y),
+            DockEdge.Top => new(center.X, p.Bottom),
+            DockEdge.Bottom => new(center.X, p.Top),
+            _ => new(p.Left, center.Y)
+        });
+    }
+
     internal void Preview()
     {
         var dock = host.Dock;
         if (dock.PanelBounds.Width <= 0) return;
-        var anchor = dock.PointToScreen(new Point(dock.PanelBounds.Left, dock.PanelBounds.Top + dock.PanelBounds.Height / 2));
+        var p = dock.PanelBounds;
+        var anchor = Anchor(new(p.Right - dock.Appearance.Padding, p.Top + p.Height / 2));
         Panel ??= new FolderWindow(Launch, host) { Owner = host };
         Panel.ShowPreview(host.Screen, anchor, dock);
         dock.SuppressHint = true;
@@ -79,7 +92,7 @@ internal sealed class FolderBrowser(EdgeWindow host)
             lookup = null;
             if (result.IsCompletedSuccessfully && result.Result is string folder &&
                 dock.ItemCenter(index) is Point center) {
-                var anchor = dock.PointToScreen(new Point(dock.PanelBounds.Left, center.Y));
+                var anchor = Anchor(center);
                 Panel ??= new FolderWindow(Launch, host) { Owner = host };
                 Panel.Present(folder, host.Screen, anchor, dock);
                 dock.SuppressHint = true;

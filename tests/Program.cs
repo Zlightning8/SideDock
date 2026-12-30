@@ -39,12 +39,18 @@ internal static partial class Program
             return 0;
         }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
+            TestManualLayout();
+            TestManualSettings();
+            TestEdgePreview();
             TestLibrary();
             TestShortcutLists();
             TestIconSizing();
+            TestIconEditor();
             TestLayout();
+            TestEdges();
             TestControl();
             TestRemoval();
             TestFolders();
@@ -184,8 +190,8 @@ internal static partial class Program
                 var frame = new Size(layout.Width, layout.Height);
                 layout.Measure(n, frame.Width, frame.Height, page);
                 Check(layout.First == first, "unstable page size");
-                var zoom = Enumerable.Range(0,layout.Count).Select(i => layout.Lens(i, first + 2)).ToArray();
                 layout.Arrange();
+                var zoom = Enumerable.Range(0,layout.Count).Select(i => layout.Lens(i, first + 2)).ToArray();
                 Check(layout.Panel.Top >= 0 && layout.Panel.Left >= 0 && layout.Panel.Bottom <= frame.Height, "panel clipped");
                 foreach (var cell in layout.Cells) {
                     Check(layout.Hit(cell.Center) == seen++, "hit mismatch");
@@ -195,6 +201,75 @@ internal static partial class Program
             }
             Check(seen == n, "missing page");
         }
+        foreach (var style in new DockAppearance[] { new(36,9,1.6), new(24,48,1), new(96,0,2) }) {
+            var layout = new Layout { Style = style };
+            int seen = 0;
+            for (int page = 0; ; page++) {
+                bool HasCaption(int index) => index % 3 != 1;
+                layout.Measure(123, 850, 620, page, HasCaption);
+                int first = layout.First;
+                layout.Measure(123, layout.Width, layout.Height, page, HasCaption);
+                layout.Arrange();
+                Check(layout.First == first && layout.Panel.Top >= 0, "unstable caption page");
+                Check(layout.Panel.Width == layout.Columns * style.Step + 2 * style.Padding, "folder widened columns");
+                foreach (var cell in layout.Cells.ToArray()) {
+                    Check(cell.Index == seen++ && layout.Hit(cell.Center) == cell.Index, "mixed folder page");
+                    if (!HasCaption(cell.Index)) continue;
+                    foreach (int focus in new[] { cell.Index, cell.Index + 1, -1 }) {
+                        layout.StartHover(focus);
+                        foreach (double mix in new[] { 0, .5, 1 }) {
+                            layout.Animate(mix);
+                            var current = layout.Cells[cell.Index - layout.First];
+                            var transform = current.CaptionTransform(current.IconBox(current.Zoom));
+                            var width = layout.CaptionMaxWidth;
+                            var text = Rect.Transform(new Rect(-width / 2, -7, width, 14), transform);
+                            Check(current.Bounds.Contains(text) && layout.Hit(text.BottomRight) == cell.Index,
+                                "caption exceeds hit target");
+                            Check(layout.Panel.Contains(text) && !layout.Cells.Any(other => other.IconBox(other.Zoom).IntersectsWith(text)),
+                                "zoom covers or clips caption");
+                        }
+                    }
+                }
+                if (page == layout.Pages - 1) break;
+            }
+            Check(seen == 123, "missing folder page");
+        }
+        var compact = new Layout { Style = new(36, 9, 1.6, 80) };
+        compact.Measure(25, 2992, 1252, 0, index => index is 21 or 22);
+        compact.Arrange();
+        var folder = compact.Cells[22];
+        Check(compact.Columns == 1, "compact folders need a second column");
+        var idle = compact.Cells.ToArray();
+        Check(folder.Center.Y - idle[21].Center.Y == 61 && idle[23].Center.Y - folder.Center.Y == 61 &&
+            idle[24].Center.Y - idle[23].Center.Y == 45, "folder should add just one line at rest");
+        compact.StartHover(22);
+        for (int frame = 0; frame <= 10; frame++) {
+            compact.Animate(frame / 10d);
+            var current = compact.Cells[22];
+            var box = current.IconBox(current.Zoom);
+            var caption = folder.CaptionTransform(box);
+            double scale = 1 + .6 * frame / 10;
+            Check(Math.Abs(caption.M11 - scale) < .001 && Math.Abs(caption.M22 - scale) < .001 &&
+                Math.Abs(caption.OffsetY - box.Bottom - 8 * scale) < .001, "caption zoom out of sync");
+            Check(current.Center == folder.Center && compact.Hit(new Point(caption.OffsetX, caption.OffsetY), 22) == 22,
+                "folder drifted or lost hover");
+            if (frame > 0) Check(compact.Cells[21].Center.Y < idle[21].Center.Y &&
+                compact.Cells[23].Center.Y > idle[23].Center.Y, "neighbours did not move apart");
+        }
+        foreach (int focus in new[] { 21, 22, 23, 21, -1 }) {
+            var before = compact.Cells.ToArray();
+            compact.StartHover(focus);
+            compact.Animate(0);
+            Check(compact.Cells.SequenceEqual(before), "jump on rapid hover");
+            compact.Animate(focus < 0 ? 1 : .45);
+            for (int i = 1; i < compact.Count; i++) {
+                var previous = compact.Cells[i - 1];
+                var current = compact.Cells[i];
+                Check(previous.Center.Y + previous.Below < current.Center.Y - current.Above &&
+                    compact.Hit(current.Center) == current.Index, "overlap or stale hit target");
+            }
+        }
+        Check(compact.Cells.SequenceEqual(idle), "hover did not return to resting positions");
         var grid = new Layout();
         grid.Measure(25, 2992, 1252, 0);
         grid.Arrange();
@@ -353,6 +428,14 @@ internal static partial class Program
         png.Frames.Add(BitmapFrame.Create(bitmap));
         using (var stream = File.Create("artifacts/settings.png")) png.Save(stream);
         var bounds = dock.PanelBounds;
+        Check(editor.EdgeRight.IsChecked == true, "default edge");
+        foreach (var (choice, edge) in new[] { (editor.EdgeTop, DockEdge.Top), (editor.EdgeBottom, DockEdge.Bottom),
+                                              (editor.EdgeLeft, DockEdge.Left), (editor.EdgeRight, DockEdge.Right) }) {
+            choice.IsChecked = true;
+            Pump(110);
+            Check(dock.Appearance.Edge == edge && window.Folders.Panel!.Appearance.Edge == edge, "edge preview " + edge);
+            Check(File.ReadAllText(store.FileName) == oldJson, "edge preview should not save");
+        }
         byte Alpha(double x, double y)
         {
             dock.UpdateLayout();
@@ -389,6 +472,7 @@ internal static partial class Program
         Check(File.ReadAllText(store.FileName) == oldJson, "preview wrote settings");
         editor.LaunchOnLogin.IsChecked = true;
         Check(!File.Exists(link), "startup changed during preview");
+        editor.EdgeLeft.IsChecked = true;
         editor.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump(70);
         Check(!Directory.Exists(startupFolder), "cancel touched startup folder");
@@ -396,6 +480,8 @@ internal static partial class Program
         Check(!window.Folders.Visible, "folder preview left open");
         host.OpenSettings();
         editor = host.Settings!;
+        editor.EdgeBottom.IsChecked = true;
+        expected = expected with { Edge = DockEdge.Bottom };
         editor.IconSize.Value = 64;
         editor.Spacing.Value = 10;
         editor.Scale.Value = 185;
@@ -465,6 +551,23 @@ internal static partial class Program
             Check(s.AtEdge(new(s.Right-1,s.Bounds.Top+30)), "right edge");
             Check(!s.AtEdge(new(s.Right-30,s.Bounds.Top+30)), "outside edge");
             Check(Math.Abs(corner.X-s.Work.Right)<2 && origin.Y>=s.Work.Top-1 && corner.Y<=s.Work.Bottom+1,"monitor pin");
+            foreach (var side in Enum.GetValues<DockEdge>()) {
+                var manual = DockAppearance.Default with { Edge = side, ManualSize = true, PanelLength = 601, PanelDepth = 81 };
+                edge.Preview(manual);
+                Pump(75);
+                var panel = edge.Dock.PanelBounds;
+                var expected = manual.Horizontal ? new Size(601, 81) : new Size(81, 601);
+                Check(panel.Size == expected, $"{s.Dpi}× {side} manual size {panel.Size} vs {expected}");
+                // The hidden dock has a slide transform. Check its resting position in the window.
+                var topLeft = edge.PointToScreen(panel.TopLeft);
+                var bottomRight = edge.PointToScreen(panel.BottomRight);
+                double gap = side switch {
+                    DockEdge.Left => topLeft.X - s.Work.Left, DockEdge.Right => s.Work.Right - bottomRight.X,
+                    DockEdge.Top => topLeft.Y - s.Work.Top, _ => s.Work.Bottom - bottomRight.Y
+                };
+                Check(Math.Abs(gap - 3 * s.Dpi) < 2, $"{s.Dpi}× {side} inset {gap}");
+            }
+            edge.Preview(DockAppearance.Default);
             edge.Hide();
         }
         edge.RefreshScreen(primary.Id);

@@ -41,6 +41,7 @@ internal static partial class Program
         Check(FolderCatalog.Read(Path.Combine(root,"Missing"),default).Error != null, "missing folder");
         var list = FolderCatalog.Read(root, default);
         Check(list.Name == "常用工具.v2" && list.Items.Count == 9 && list.Items[0].IsFolder, "folder listing");
+        TestDockCaptions(root, alias, probe);
 
         var store = new Library(Path.Combine(Temp,"folder-store"));
         var edge = new EdgeWindow(store.Load());
@@ -52,9 +53,9 @@ internal static partial class Program
             Pump(290);
             edge.Tick(new Point(-9999,-9999));
             dock.FilesDropped += (_, e) => {
-                var state = store.Load().Insert(e.Paths.Select(p => new Entry(p)), e.Index);
+                var state = store.Load().Insert(e.Paths.Select(p => new Entry(p, IconPath: FolderIcons.Palette[0].Key)), e.Index);
                 store.Save(state);
-                dock.Items = state.Items;
+                edge.SetItems(state.Items);
                 edge.Position();
             };
             var payload = new DataObject(DataFormats.FileDrop, new[] { root, alias });
@@ -210,17 +211,109 @@ internal static partial class Program
             Check(!panel.Prev.IsEnabled, "first page");
             Track(Inside(panel), 40, true);
             Check(!browser.Visible && !dock.SuppressHint, "escape");
-            foreach (var display in Desktop.Screens()) {
+            foreach (var display in Desktop.Screens())
+            foreach (var side in Enum.GetValues<DockEdge>()) {
+                edge.Preview(dock.Appearance with { Edge = side });
                 edge.RefreshScreen(display.Id);
                 Pump(80);
+                var start = dock.PointToScreen(dock.PanelBounds.TopLeft);
+                var end = dock.PointToScreen(dock.PanelBounds.BottomRight);
+                var work = display.Work;
+                double margin = side switch {
+                    DockEdge.Left => start.X - work.Left, DockEdge.Right => work.Right - end.X,
+                    DockEdge.Top => start.Y - work.Top, _ => work.Bottom - end.Y
+                };
+                Check(Math.Abs(margin - 3 * display.Dpi) < 2, $"pin {side} {display.Label} {margin}");
+                var step = Position(1) - Position(0);
+                Check(dock.Appearance.Horizontal ? step.X > 0 && step.Y == 0 : step.Y > 0 && step.X == 0, "item order");
                 Hover(0, 21);
                 CheckLabels();
                 Check(display.Work.Contains(panel.ScreenBounds), "popup out of monitor bounds");
+                var bounds = panel.ScreenBounds;
+                double gap = side switch {
+                    DockEdge.Left => bounds.Left - end.X, DockEdge.Right => start.X - bounds.Right,
+                    DockEdge.Top => bounds.Top - end.Y, _ => start.Y - bounds.Bottom
+                };
+                Check(Math.Abs(gap) < 2, $"folder opens inward {side} {gap}");
                 var bottom = panel.PointToScreen(new Point(panel.ActualWidth,panel.ActualHeight));
                 Check((bottom - panel.ScreenBounds.BottomRight).Length < 3, "DPI mismatch");
                 Track(new Point(-9999,-9999), 500);
                 Check(!browser.Visible, "popup did not dismiss");
             }
+        } finally { edge.Close(); }
+    }
+
+    static void TestDockCaptions(string root, string alias, string app)
+    {
+        var store = new Library(Path.Combine(Temp, "dock-captions"));
+        var shelf = new Shelf(null, []) { Appearance = new(36, 9, 1.6, 80) };
+        var folder = Directory.CreateDirectory(Path.Combine(Temp, "设计")).FullName;
+        var longName = Directory.CreateDirectory(Path.Combine(Temp, "一段超过图标宽度的文件夹名称")).FullName;
+        void WaitForNames(QuickDock dock, string linkName)
+        {
+            for (int i = 0; i < 100 && dock.CaptionProvider!(dock.Items[0]) == null; i++) Pump(15);
+            var names = dock.Items.Select(dock.CaptionProvider!).ToArray();
+            Check(names.SequenceEqual(["设计", null, "常用工具.v2", linkName, Path.GetFileName(longName)]),
+                "folder, application, dotted name, folder shortcut and long name");
+        }
+        using (var host = new DesktopHost(store, shelf)) {
+            var dock = Application.Current.Windows.OfType<EdgeWindow>().Single().Dock;
+            dock.DropFiles([folder, app, root, alias, longName], 0);
+            WaitForNames(dock, "常用工具.v2");
+        }
+        var saved = store.Load();
+        saved.Items[3] = saved.Items[3] with { IconPath = FolderIcons.Palette[0].Key, Title = "常用工具" };
+        var edge = new EdgeWindow(saved);
+        try {
+            var dock = edge.Dock;
+            WaitForNames(dock, "常用工具");
+            dock.Skin = DesktopHost.ReadSkin();
+            var icons = saved.Items.ToDictionary(item => item, Shell.ReadIcon);
+            dock.IconProvider = item => icons[item];
+            edge.Reveal();
+            Pump(300);
+            edge.Tick(new(-9999, -9999));
+            dock.UpdateLayout();
+            var first = dock.ItemCenter(0)!.Value;
+            var caption = first + new Vector(0, 26);
+            Check(dock.ItemAt(caption) == 0 && dock.ItemAt(dock.ItemCenter(1)!.Value) == 1, "caption hit target");
+            int clicked = -1;
+            dock.LaunchRequested += (_, e) => clicked = e.Index;
+            dock.BeginPress(caption);
+            dock.ReleaseAt(caption);
+            Check(clicked == 0, "caption click");
+            dock.ResetInteraction();
+            dock.SuppressHint = true;
+            var panel = dock.PanelBounds;
+            Check(panel.Width == 73, "long caption widened single column");
+            var preview = new DrawingVisual();
+            using (var dc = preview.RenderOpen()) {
+                for (int i = 0; i < 3; i++) {
+                    if (i == 1) { dock.FocusCell(0); Pump(240); }
+                    if (i == 2) { dock.UpdatePointer(dock.ItemCenter(3)!.Value); Pump(260); }
+                    dock.UpdateLayout();
+                    var image = new RenderTargetBitmap((int)dock.ActualWidth, (int)dock.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    image.Render(dock);
+                    var pixels = new byte[40 * 18 * 4];
+                    int index = i == 2 ? 3 : 0;
+                    var label = dock.ItemCenter(index)!.Value + (caption - first) * (i == 0 ? 1 : dock.Appearance.HoverScale);
+                    image.CopyPixels(new Int32Rect((int)label.X - 20, (int)label.Y - 9, 40, 18), pixels, 160, 0);
+                    Check(pixels.Where((_, index) => index % 4 == 3).Count(a => a > 220) > 25,
+                        "caption not drawn under folder");
+                    Check(panel == dock.PanelBounds && dock.ItemAt(label) == index, "hover lost the caption");
+                    var area = new Rect(i * 110, 0, 110, image.Height);
+                    dc.DrawRectangle(Brushes.SteelBlue, null, area);
+                    dc.PushClip(new RectangleGeometry(area));
+                    dc.DrawImage(image, new Rect(area.Left + 55 - first.X, 0, image.Width, image.Height));
+                    dc.Pop();
+                }
+            }
+            var sample = new RenderTargetBitmap(330, (int)dock.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            sample.Render(preview);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(sample));
+            using var stream = File.Create("artifacts/dock-captions.png");
+            png.Save(stream);
         } finally { edge.Close(); }
     }
 }
