@@ -36,6 +36,10 @@ internal static partial class Program
                 editor.LanguageChoice.SelectedValue = code;
                 Pump(130);
                 Check(editor.Title == title && (string)editor.Save.Content == save, $"translation {code}: {editor.Title}");
+                double Top(FrameworkElement element) => element.TranslatePoint(new Point(), editor).Y;
+                Check(Top(editor.LanguageChoice) + editor.LanguageChoice.ActualHeight <= Top(editor.LaunchOnLogin)
+                    && Top(editor.LaunchOnLogin) + editor.LaunchOnLogin.ActualHeight <= Top(editor.EdgeTop),
+                    "startup switch between language and position " + code);
                 Check(editor.PanelHint.Text == UiText.Tr("ManualHint") && editor.Current == shelf.Appearance,
                     "manual settings changed while switching language");
                 Check(window.Folders.Panel?.Heading.Text == UiText.Tr("FolderPreview"), "folder preview language " + code);

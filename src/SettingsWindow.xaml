@@ -189,6 +189,42 @@
                         </ListBox.ItemContainerStyle>
                     </ListBox>
                     <Border Style="{StaticResource Separator}"/>
+                    <CheckBox x:Name="LaunchOnLogin" Cursor="Hand" AutomationProperties.Name="{DynamicResource Ui.Startup}">
+                        <CheckBox.Template>
+                            <ControlTemplate TargetType="CheckBox">
+                                <Grid Background="Transparent">
+                                    <ContentPresenter Margin="0,0,54,0"/>
+                                    <Border x:Name="Track" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Width="40" Height="22" Background="#8798AD" CornerRadius="11" Padding="3">
+                                        <Ellipse x:Name="Thumb" HorizontalAlignment="Left" Width="16" Height="16" Fill="White"/>
+                                    </Border>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="Track" Property="Background" Value="#1869DF"/>
+                                        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                    </Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Track" Property="Opacity" Value=".84"/>
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="Track" Property="Opacity" Value=".38"/>
+                                        <Setter Property="Cursor" Value="Arrow"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </CheckBox.Template>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Ui.Startup}" Foreground="#192B43"/>
+                            <TextBlock x:Name="StartupHint" Text="{DynamicResource Ui.StartupHint}"
+                                       TextWrapping="Wrap" FontSize="12" Foreground="#526680" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+            <Border CornerRadius="12" Background="White" BorderThickness="1" BorderBrush="#E0E7F0"
+                    Margin="0,12,0,0" Padding="20,14">
+                <StackPanel>
                     <TextBlock Text="{DynamicResource Ui.Position}"/>
                     <UniformGrid Columns="4" Margin="-2,10,-2,0">
                         <RadioButton x:Name="EdgeTop" Content="{DynamicResource Ui.Top}" Style="{StaticResource EdgeChoice}"/>
@@ -233,40 +269,6 @@
                         <TextBlock Text="{DynamicResource Ui.Opaque}"/><TextBlock Text="{DynamicResource Ui.Transparent}" HorizontalAlignment="Right"/>
                     </Grid>
                 </StackPanel>
-            </Border>
-            <Border CornerRadius="12" Background="White" BorderThickness="1" BorderBrush="#E0E7F0"
-                    Margin="0,12,0,0" Padding="20,14">
-                <CheckBox x:Name="LaunchOnLogin" Cursor="Hand" AutomationProperties.Name="{DynamicResource Ui.Startup}">
-                    <CheckBox.Template>
-                        <ControlTemplate TargetType="CheckBox">
-                            <Grid Background="Transparent">
-                                <ContentPresenter Margin="0,0,54,0"/>
-                                <Border x:Name="Track" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                        Width="40" Height="22" Background="#8798AD" CornerRadius="11" Padding="3">
-                                    <Ellipse x:Name="Thumb" HorizontalAlignment="Left" Width="16" Height="16" Fill="White"/>
-                                </Border>
-                            </Grid>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Track" Property="Background" Value="#1869DF"/>
-                                    <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-                                </Trigger>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Track" Property="Opacity" Value=".84"/>
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter TargetName="Track" Property="Opacity" Value=".38"/>
-                                    <Setter Property="Cursor" Value="Arrow"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </CheckBox.Template>
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Ui.Startup}" Foreground="#192B43"/>
-                        <TextBlock x:Name="StartupHint" Text="{DynamicResource Ui.StartupHint}"
-                                   TextWrapping="Wrap" FontSize="12" Foreground="#526680" Margin="0,4,0,0"/>
-                    </StackPanel>
-                </CheckBox>
             </Border>
           </StackPanel>
         </ScrollViewer>
