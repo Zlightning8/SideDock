@@ -1,6 +1,19 @@
 # 侧边快捷栏 SideDock
 
-在 Windows x64 上安装 .NET 9 SDK，克隆仓库后，在项目根目录用 PowerShell 运行 `./build.ps1`。构建和测试通过后，双击生成的 `dist/SideDock.exe` 运行。
+**简体中文** · [English](README.en.md)
+
+SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就能启动应用、打开文件或浏览文件夹。它支持四向停靠、多显示器、自动隐藏和拖放排序。
+
+## 下载与启动
+
+下表提供 v1.9.1 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
+
+| 下载包 | 适用情况 |
+| --- | --- |
+| [完整版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64.zip) | 推荐。自带运行时，解压即可使用 |
+| [精简版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.1/SideDock-v1.9.1-win-x64-framework-dependent.zip) | 已安装 .NET 9 Windows 桌面运行时（x64） |
+
+解压到准备长期使用的文件夹，双击 `SideDock.exe`。升级时先从托盘菜单退出旧版，再替换原位置的程序文件。快捷方式列表和设置保存在用户目录中。
 
 首次启动时快捷栏为空，保持隐藏。默认停靠在右侧。把鼠标移到主屏最右边，停留约 150 毫秒就会看到添加入口。也可以单击托盘图标或再次运行程序，显示约 3 秒。程序不会修改 RocketDock，开机启动默认关闭。
 
@@ -34,14 +47,14 @@
 
 把文件夹或指向它的 Windows `.lnk` 快捷方式拖入快捷栏，也可以从托盘或图标右键菜单选择“添加文件夹…”。停留约 0.3 秒，文件夹面板会向屏幕内侧展开。单击主栏的文件夹图标或面板右上角的“打开”可以在资源管理器里查看文件夹。
 
-- 面板按名称列出当前层的子文件夹、应用程序与快捷方式。单击子文件夹进入，左上角返回。单击程序或快捷方式原样启动，保留快捷方式参数。
+- 面板先列出当前层的子文件夹，再列出应用程序与快捷方式，各组按名称排序。单击子文件夹进入，左上角返回。单击程序或快捷方式原样启动，保留快捷方式参数。
 - 将程序或快捷方式拖出文件夹面板后松手，也会播放消散动画。项目只在当前列表中临时隐藏，重新打开文件夹会再次显示。原文件和快捷方式都保留在原处。
 - 每页最多 16 个项目，滚轮或底部箭头翻页。应用和子文件夹的名称常驻图标下方。名称较长时自动省略，悬停可在底栏查看更长的名称，稍停可查看完整名称和路径。移出或按 Esc 收起。拖动图标和调整外观期间暂停展开。
 - 只在进入某一层时读取其内容。重新展开会重新读取，子项不会写入快捷栏配置。列表不包含隐藏项、系统项和普通文档。支持 .exe、.com、.lnk、.url、.appref-ms、.bat、.cmd、.msc 和 .cpl。
 
 ## 开机启动
 
-右键托盘图标或栏内图标，选择“快捷栏设置…”，打开“开机启动”并点击“保存”。下次当前用户登录 Windows 时，SideDock 会自动运行，快捷栏保持隐藏。关闭开关并保存即可取消自动运行。点击“取消”、按 Esc 或关闭设置窗口都会放弃本次修改。
+右键托盘图标或栏内图标，选择“快捷栏设置…”，打开“界面语言”下方的“开机启动”并点击“保存”。下次当前用户登录 Windows 时，SideDock 会自动运行，快捷栏保持隐藏。关闭开关并保存即可取消自动运行。点击“取消”、按 Esc 或关闭设置窗口都会放弃本次修改。
 
 启动项使用当前用户“启动”文件夹中的 `SideDock.lnk`，可以通过 Win + R 输入 `shell:startup` 查看。开关每次打开设置时读取该快捷方式，单独更改它不会重写快捷栏配置。若在 Windows 的“启动应用”中另行禁用过 SideDock，也要在系统中允许它启动。
 
@@ -52,6 +65,7 @@
 | 设置 | 范围 | 默认 |
 | --- | --- | --- |
 | 界面语言 | 简体中文、繁體中文、English、日本語 | 简体中文 |
+| 开机启动 | 开启、关闭 | 关闭 |
 | 停靠位置 | 上方、下方、左侧、右侧 | 右侧 |
 | 容器尺寸 | 自动调整、手动输入宽高（逻辑像素） | 自动调整 |
 | 图标大小 | 24–96 逻辑像素 | 50 |
@@ -102,11 +116,11 @@ dock.MoveRequested += (_, e) => {
 Content = dock;
 ```
 
-控件在宿主分配的区域内靠右绘制，建议放入能够拉伸的 Grid。为悬停文字和空栏留出约 525 个逻辑像素的宽度。控件不创建窗口、访问配置文件或执行应用。
+控件默认在宿主分配的区域内靠右绘制，建议放入能够拉伸的 Grid。为悬停文字和空栏留出约 525 个逻辑像素的宽度。控件不创建窗口、访问配置文件或执行应用。
 
 | 接口 | 用途 |
 | --- | --- |
-| Items | 可绑定的 IReadOnlyList<Entry>。ObservableCollection 会自动刷新，原地修改普通列表后调用 Refresh() |
+| Items | 可绑定的 `IReadOnlyList<Entry>`。`ObservableCollection` 会自动刷新，原地修改普通列表后调用 `Refresh()` |
 | Appearance / PreviewHover | 通过可绑定的 DockAppearance 统一设置停靠位置（Edge）、尺寸、间距、倍率、透明度。PreviewHover 开启时演示放大并暂停启动、拖放 |
 | IconProvider | 提供缓存的 ImageSource，未提供时使用名称首字。异步加载后调用 InvalidateVisual() |
 | CaptionProvider | 返回需要常驻显示在图标下方的名称，返回 null 则保留原有间距。名称更新后调用 Refresh() |
@@ -125,4 +139,10 @@ Content = dock;
 - [tests](tests) 使用临时配置检测布局、分页、拖放事件、排序、移除、启动测试用的 .lnk、屏幕定位、显隐与菜单。运行时会短暂显示测试窗口，并在 artifacts 下生成预览。
 - [tools/Icon.ps1](tools/Icon.ps1) 用于重新生成程序图标。
 
-Windows x64，使用 .NET 9 SDK 构建。运行 `./build.ps1` 完成构建、测试和发布。默认单文件版需要 .NET 9 Windows 桌面运行时，本机已安装。执行 `./build.ps1 -SelfContained` 可发布包含运行时的版本。单独运行测试可使用 `dotnet run --project tests`。
+在 Windows x64 上安装 .NET 9 SDK，克隆仓库后，在项目根目录用 PowerShell 运行 [构建脚本](build.ps1)。
+
+```powershell
+./build.ps1
+```
+
+脚本会构建项目、运行测试，并生成 `dist/SideDock.exe`。默认单文件版需要 .NET 9 Windows 桌面运行时。执行 `./build.ps1 -SelfContained` 可生成包含运行时的版本。单独运行测试可使用 `dotnet run --project tests`。
