@@ -4,6 +4,8 @@
 
 SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就能启动应用、打开文件或浏览文件夹。它支持四向停靠、多显示器、自动隐藏和拖放排序。
 
+![快捷栏停靠在屏幕底部，鼠标悬停时“画图”图标放大](docs/screenshots/zh-CN/dock.png)
+
 ## 下载与启动
 
 下表提供 v1.9.3 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
@@ -18,6 +20,25 @@ SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就�
 首次启动时快捷栏为空，保持隐藏。默认停靠在右侧。把鼠标移到主屏最右边，停留约 150 毫秒就会看到添加入口。也可以单击托盘图标或再次运行程序，显示约 3 秒。程序不会修改 RocketDock，开机启动默认关闭。
 
 **从 v1.9.3 起**，首次启动、旧配置缺少语言设置或语言值无效时，程序默认使用英文。已保存的语言选择会保留。要切换到简体中文，右键托盘图标，选择 **Dock settings…**，在 **Language** 下点击“简体中文”，再点“保存”。
+
+## 使用截图
+
+点击任意截图可查看大图。
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>快捷栏设置</strong><br>
+      <a href="docs/screenshots/zh-CN/settings.png"><img src="docs/screenshots/zh-CN/settings.png" alt="快捷栏停靠在下方，手动设置为 860 × 100 像素，悬停时放大 1.6 倍"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>悬停展开文件夹</strong><br>
+      <a href="docs/screenshots/zh-CN/folders.png"><img src="docs/screenshots/zh-CN/folders.png" alt="鼠标悬停在右侧快捷栏的“工具”文件夹上，向左展开 12 个项目"></a><br>
+      <strong>自定义文件夹图标</strong><br>
+      <a href="docs/screenshots/zh-CN/icons.png"><img src="docs/screenshots/zh-CN/icons.png" alt="为“设计”文件夹选择紫罗兰色图标"></a>
+    </td>
+  </tr>
+</table>
 
 ## 使用
 
@@ -40,6 +61,10 @@ SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就�
 **导出**时选择 JSON 文件的保存位置。列表按栏内顺序保存路径、名称、启动参数、工作目录和自定义图标路径。文件中可能含有敏感参数，请妥善保管。列表只记录路径，换电脑时需要另行准备对应的应用、文件夹、快捷方式和图标。
 
 **导入**时可选择导出的 JSON、旧版的 `shortcuts.json` 或 `shortcuts.json.bak`。如需从 RocketDock 迁移，在文件选择框里将类型切换为“RocketDock 配置”，选取 `Settings.ini`。预览中可核对名称、路径和启动参数，请仅导入可信来源的文件。
+
+<p align="center">
+  <a href="docs/screenshots/zh-CN/import.png"><img src="docs/screenshots/zh-CN/import.png" width="524" alt="导入预览显示将追加 3 个新项目，并跳过已有的“记事本”快捷方式"></a>
+</p>
 
 - **追加**为默认选项。保留当前列表，将新项目按文件中的顺序加到末尾。同一路径（忽略大小写）且启动参数相同的项目只保留第一项，已有项目保留本机名称和图标。`.lnk` 与它指向的 `.exe` 视为两个项目。
 - **替换**会按导入文件的顺序和内容重建列表，文件内的重复项保留第一项。勾选后点击“确认替换”生效。两种方式都会保留暂时不可用的绝对路径，不改动屏幕、外观或开机启动设置。

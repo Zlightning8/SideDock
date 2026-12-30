@@ -4,6 +4,8 @@
 
 SideDock is an auto-hiding launcher for Windows. Move the pointer to a screen edge to launch apps, open files, or browse folders. You can dock it on any edge of any connected display and drag items to rearrange them.
 
+![SideDock at the bottom of the screen with the Paint icon enlarged on hover](docs/screenshots/en/dock.png)
+
 ## Download and launch
 
 Choose a Windows x64 package for v1.9.3 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
@@ -18,6 +20,25 @@ Extract the archive to a folder where you plan to keep the app, then double-clic
 **On first launch**, the dock is empty and hidden. Move the pointer to the right edge of your primary display and wait about 150 ms for the add button. You can also click the tray icon or run the executable again to show the dock for about three seconds. SideDock leaves RocketDock unchanged. Starting with Windows is off by default.
 
 **Starting with v1.9.3**, SideDock defaults to English if no supported language is saved. Upgrading preserves your existing language choice. If your interface is in Simplified Chinese, right-click the tray icon, choose **快捷栏设置…**, select **English** under **界面语言 / Language**, and click **Save**.
+
+## Screenshots
+
+Click any screenshot to see it at full size.
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <strong>Dock settings</strong><br>
+      <a href="docs/screenshots/en/settings.png"><img src="docs/screenshots/en/settings.png" alt="Bottom dock with a manual size of 860 × 100 pixels and 1.6× hover magnification"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <strong>Browse a folder on hover</strong><br>
+      <a href="docs/screenshots/en/folders.png"><img src="docs/screenshots/en/folders.png" alt="The Tools folder opens beside the right dock to show 12 items"></a><br>
+      <strong>Custom folder icons</strong><br>
+      <a href="docs/screenshots/en/icons.png"><img src="docs/screenshots/en/icons.png" alt="Choosing a violet icon for the Design folder"></a>
+    </td>
+  </tr>
+</table>
 
 ## Using the dock
 
@@ -40,6 +61,10 @@ Extract the archive to a folder where you plan to keep the app, then double-clic
 **Export shortcuts…** saves a JSON file in dock order, including paths, names, launch arguments, working directories, and custom icon references. Launch arguments may contain sensitive information. Keep the file private. When moving to another PC, transfer or install the referenced apps, folders, shortcuts, and images separately.
 
 **Import shortcuts…** accepts an exported JSON list, an older `shortcuts.json`, or `shortcuts.json.bak`. To migrate from RocketDock, select the **RocketDock settings** file type and open `Settings.ini`. Review the names, paths, and arguments in the preview. Only import files you trust.
+
+<p align="center">
+  <a href="docs/screenshots/en/import.png"><img src="docs/screenshots/en/import.png" width="524" alt="Import preview showing three new shortcuts and one duplicate, Notepad, that will be skipped"></a>
+</p>
 
 - **Append** is the default. It keeps your current list and adds new items at the end in file order. Entries with the same path, ignoring case, and identical launch arguments count as duplicates. The first entry wins. Existing items keep their local names and icons. A `.lnk` and its target `.exe` count as separate entries.
 - **Replace** rebuilds the list in file order, keeping the first occurrence of each duplicate. Click **Confirm replacement** to apply it. Both modes preserve temporarily unavailable absolute paths and leave your language, display, appearance, and startup settings unchanged.
