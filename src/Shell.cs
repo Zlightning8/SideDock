@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -128,14 +129,14 @@ internal static class Shell
             // Some shell handlers return 32-bit DIBs labelled BGR even with an alpha channel.
             if (source.Format == PixelFormats.Bgr32) {
                 int stride = source.PixelWidth * 4;
-                byte[] pixels = new byte[stride * source.PixelHeight];
-                source.CopyPixels(pixels, stride, 0);
-                for (int i = 3; i < pixels.Length; i += 4)
-                    if (pixels[i] != 0) {
-                        source = BitmapSource.Create(source.PixelWidth, source.PixelHeight, 96, 96,
-                            PixelFormats.Pbgra32, null, pixels, stride);
-                        break;
-                    }
+                int length = checked(stride * source.PixelHeight);
+                byte[] pixels = ArrayPool<byte>.Shared.Rent(length);
+                try {
+                    source.CopyPixels(pixels, stride, 0);
+                    for (int i = 3; i < length; i += 4)
+                        if (pixels[i] != 0)
+                            return IconSizing.Crop(pixels, source.PixelWidth, source.PixelHeight);
+                } finally { ArrayPool<byte>.Shared.Return(pixels); }
             }
             return IconSizing.Fit(source);
         } catch { return null; }

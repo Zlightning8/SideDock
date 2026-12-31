@@ -272,7 +272,10 @@ internal partial class FolderWindow : Window
     void RefreshImages()
     {
         foreach (var (entry, glyph) in images) {
-            if (glyph.Source == null && icons.Get(entry) is ImageSource bitmap) glyph.Source = bitmap;
+            if (glyph.Source != null) continue;
+            // The settings preview mirrors the dock and can reuse its frozen images.
+            var cached = Preview ? host.Dock.IconProvider?.Invoke(entry) : null;
+            if ((cached ?? icons.Get(entry)) is ImageSource bitmap) glyph.Source = bitmap;
         }
     }
 

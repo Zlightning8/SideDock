@@ -9,7 +9,8 @@ try {
     $publish = @("-c","Release","-r","win-x64","-p:PublishSingleFile=true","-p:DebugType=None",
         "-p:EnableSingleFileAnalyzer=false","-p:IncludeNativeLibrariesForSelfExtract=true")
     if ($SelfContained) {
-        $publish += @("--self-contained","true","-p:EnableCompressionInSingleFile=true")
+        # Let Windows map bundled assemblies from disk instead of decompressing them into private memory.
+        $publish += @("--self-contained","true","-p:EnableCompressionInSingleFile=false")
     } else {
         $publish += @("--self-contained","false")
     }

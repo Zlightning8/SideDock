@@ -182,6 +182,10 @@ Install the .NET 9 SDK on Windows x64. Clone the repository, open PowerShell in 
 
 The script builds the solution, runs the tests, and publishes `dist/SideDock.exe`. The default single-file build requires the .NET 9 Desktop Runtime. Run `./build.ps1 -SelfContained` to bundle the runtime, or `dotnet run --project tests` to run only the tests.
 
+The self-contained build leaves assemblies uncompressed so Windows can map them from disk and use less private memory. This increases the executable size. You can still distribute it in a ZIP archive.
+
+To measure memory locally, add at least one shortcut, run `dotnet run --project tests -c Release -- --memory`, and keep the pointer away from the dock. The test reads the current shelf, writes test data to a temporary directory, and exercises hover, settings previews, and a test folder. It reports private working set, cumulative managed allocations, and WPF rendering callback intervals. To compare packaging options, publish the test project with the respective flags and run `SideDock.Tests.exe --memory`.
+
 ## License
 
 SideDock and the [QuickDock WPF control](controls) are available under the [MIT License](LICENSE). You can use, modify and distribute them in personal or commercial projects. Keep the copyright and license notice with copies or substantial portions of the software.

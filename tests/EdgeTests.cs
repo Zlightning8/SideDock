@@ -20,10 +20,13 @@ internal static partial class Program
         store.Save(state);
         var before = File.ReadAllText(store.FileName);
         using var host = new DesktopHost(store, state, new StartupShortcut(Path.Combine(Temp, "preview-startup"), Environment.ProcessPath!));
-        host.OpenSettings();
-        var editor = host.Settings!;
         var window = Application.Current.Windows.OfType<EdgeWindow>().Single();
         var dock = window.Dock;
+        var icon = new DrawingImage();
+        icon.Freeze();
+        dock.IconProvider = _ => icon;
+        host.OpenSettings();
+        var editor = host.Settings!;
         Pump(420);
         var original = dock.PanelBounds;
         Check(dock.ItemCenter(16) != null, "initial right layout");
@@ -39,6 +42,8 @@ internal static partial class Program
             Check(window.Folders.Panel!.Appearance.Edge == DockEdge.Right &&
                 Math.Abs(window.Folders.Panel.ScreenBounds.Right - dock.PointToScreen(original.TopLeft).X) < 2,
                 "folder preview anchor after edge switch");
+            var tile = (System.Windows.Controls.Button)window.Folders.Panel.Tiles.Children[0];
+            Check(ReferenceEquals(((DockGlyph)tile.Content).Source, icon), "preview reuses the dock image");
             choice.IsChecked = true;
             Pump(110);
             Check(dock.PanelBounds == horizontal, "repeat horizontal preview");

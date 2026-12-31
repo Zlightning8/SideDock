@@ -180,6 +180,10 @@ Content = dock;
 
 脚本会构建项目、运行测试，并生成 `dist/SideDock.exe`。默认单文件版需要 .NET 9 Windows 桌面运行时。执行 `./build.ps1 -SelfContained` 可生成包含运行时的版本。单独运行测试可使用 `dotnet run --project tests`。
 
+自包含版保留未压缩的程序集，方便 Windows 从磁盘映射，减少常驻时的私有内存占用。可执行文件会更大，分发时仍可打包为 ZIP。
+
+要在本机观察内存变化，请先在快捷栏添加至少一个项目，运行 `dotnet run --project tests -c Release -- --memory`，并将鼠标留在快捷栏以外。测试进程读取当前列表，在临时目录中写入测试数据，依次显示快捷栏、模拟悬停、展开预览和测试文件夹。输出包括私有工作集、累计托管分配量和 WPF 渲染回调间隔。比较不同打包方式时，请用对应的发布参数构建测试项目，再运行 `SideDock.Tests.exe --memory`。
+
 ## 开源协议
 
 SideDock 和 [QuickDock WPF 控件](controls) 采用 [MIT 许可证](LICENSE)。你可以在个人或商业项目中使用、修改和分发它们。分发软件副本或其中的实质性部分时，请保留版权和许可声明。

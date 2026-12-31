@@ -42,6 +42,10 @@ internal static partial class Program
         Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
+            if (args is ["--memory"]) {
+                MeasureDock();
+                return 0;
+            }
             TestDockMenuDismissal();
             TestLanguages();
             TestManualLayout();
@@ -205,6 +209,21 @@ internal static partial class Program
             "off-center icon");
         Check(IconSizing.Fit(Make(48,48,(_,_) => 255))!.PixelWidth == 48, "preserve full-size image");
         Check(IconSizing.Fit(Make(48,48,(_,_) => 0)) == null, "empty image fallback");
+        byte[] rented = new byte[256 * 256 * 4];
+        Array.Fill(rented, (byte)255, 37 * 37 * 4, rented.Length - 37 * 37 * 4);
+        Check(IconSizing.Crop(rented, 37, 37) == null, "ignore unused buffer tail");
+        Array.Fill(rented, (byte)255);
+        var frozen = IconSizing.Crop(rented, 256, 256)!;
+        Array.Clear(rented);
+        frozen.CopyPixels(rented, 256 * 4, 0);
+        Check(rented.All(b => b == 255), "frozen image owns its pixels");
+        var stripe = IconSizing.Crop(rented, 1, 256)!;
+        stripe.CopyPixels(rented, 256 * 4, 0);
+        Check(rented.Count(b => b != 0) == 256 * 4, "reused icon padding stays transparent");
+        var offset = IconSizing.Fit(Make(48, 48, (x, _) => (byte)(x < 16 ? 255 : 0)))!;
+        offset.CopyPixels(rented, 48 * 4, 0);
+        Check(Enumerable.Range(0, 48).All(x => rented[x * 4 + 3] == (x >= 16 && x < 32 ? 255 : 0)),
+            "center a full-height image on a square canvas");
         var ico = Path.GetFullPath("src/SideDock.ico");
         if (File.Exists(ico))
             Check(Shell.ReadIcon(new Entry("missing", IconPath: ico))?.PixelWidth >= 220, "high-resolution ICO frame");
