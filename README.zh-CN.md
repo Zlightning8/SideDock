@@ -8,12 +8,14 @@ SideDock 是一款 Windows 桌面快捷栏。把鼠标移到屏幕边缘，就�
 
 ## 下载与启动
 
-下表提供 v1.9.4 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
+下表提供 v1.9.7 的 Windows x64 下载包。可在 [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) 查看最新版本和更新说明。
 
 | 下载包 | 适用情况 |
 | --- | --- |
-| [完整版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64.zip) | 推荐。自带运行时，解压即可使用 |
-| [精简版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64-framework-dependent.zip) | 已安装 .NET 9 Windows 桌面运行时（x64） |
+| [完整版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SideDock-v1.9.7-win-x64.zip) | 推荐。自带运行时，解压即可使用 |
+| [精简版](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SideDock-v1.9.7-win-x64-framework-dependent.zip) | 已安装 .NET 9 Windows 桌面运行时（x64） |
+
+[SHA-256 校验值](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SHA256SUMS.txt)
 
 解压到准备长期使用的文件夹，双击 `SideDock.exe`。升级时先从托盘菜单退出旧版，再将新包解压到原目录，保留随附的许可证。快捷方式列表和设置保存在用户目录中。
 

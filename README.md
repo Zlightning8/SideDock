@@ -8,12 +8,14 @@ SideDock is an auto-hiding launcher for Windows. Move the pointer to a screen ed
 
 ## Download and launch
 
-Choose a Windows x64 package for v1.9.4 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
+Choose a Windows x64 package for v1.9.7 below. See [GitHub Releases](https://github.com/Zlightning8/SideDock/releases/latest) for the latest version and release notes.
 
 | Package | When to choose it |
 | --- | --- |
-| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64.zip) | Recommended. Includes the runtime. |
-| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.4/SideDock-v1.9.4-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
+| [Self-contained](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SideDock-v1.9.7-win-x64.zip) | Recommended. Includes the runtime. |
+| [Framework-dependent](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SideDock-v1.9.7-win-x64-framework-dependent.zip) | Smaller download for systems with the .NET 9 Desktop Runtime (x64) installed. |
+
+[SHA-256 checksums](https://github.com/Zlightning8/SideDock/releases/download/v1.9.7/SHA256SUMS.txt)
 
 Extract the archive to a folder where you plan to keep the app, then double-click `SideDock.exe`. To upgrade, quit SideDock from the system tray and extract the new package into the same folder, keeping the included licenses. Your shortcuts and settings stay in your Windows user profile.
 

@@ -8,9 +8,9 @@ SideDock 及其可复用的 WPF 控件采用 [MIT 许可证](LICENSE)。该许�
 
 ## Microsoft .NET
 
-SideDock uses .NET 9, Windows Presentation Foundation (WPF), Windows Forms and Windows system APIs. The v1.9.4 Windows x64 packages include a .NET application host. The self-contained package also includes the .NET and Windows Desktop runtimes. The framework-dependent package uses the Windows Desktop Runtime installed on the user's PC.
+SideDock uses .NET 9, Windows Presentation Foundation (WPF), Windows Forms and Windows system APIs. The v1.9.7 Windows x64 packages include a .NET application host. The self-contained package also includes the .NET and Windows Desktop runtimes. The framework-dependent package uses the Windows Desktop Runtime installed on the user's PC.
 
-SideDock 使用 .NET 9、WPF、Windows Forms 和 Windows 系统 API。v1.9.4 的两个 Windows x64 下载包都包含 .NET 应用宿主。完整版还包含 .NET 和 Windows 桌面运行时，精简版使用用户电脑上已安装的 Windows 桌面运行时。
+SideDock 使用 .NET 9、WPF、Windows Forms 和 Windows 系统 API。v1.9.7 的两个 Windows x64 下载包都包含 .NET 应用宿主。完整版还包含 .NET 和 Windows 桌面运行时，精简版使用用户电脑上已安装的 Windows 桌面运行时。
 
 Copyright (c) .NET Foundation and Contributors
 
