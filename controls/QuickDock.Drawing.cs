@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
@@ -36,14 +37,29 @@ public sealed partial class QuickDock
         if (incoming) dc.DrawRoundedRectangle(null, new Pen(Blue, 2), panel, 10, 10);
     }
 
+    // One drawing per visible item, plus the removal and page hints. Only the position animates.
+    readonly Dictionary<int, (string Text, double Dpi, double Width, DrawingGroup Drawing)> hints = [];
+
     void Hint(DrawingContext dc, string text, Point center, bool remove = false, bool pager = false)
     {
         var panel = layout.Panel;
         double space = Appearance.Edge switch {
             DockEdge.Right => panel.Left, DockEdge.Left => layout.Width - panel.Right, _ => layout.Width
         };
-        var label = Text(text, 15, Brushes.White, Math.Min(238, space - 40));
-        double width = label.Width + 24;
+        int key = remove ? -2 : pager ? -1 : hover;
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        if (!hints.TryGetValue(key, out var hint) || hint.Text != text || hint.Dpi != dpi) {
+            var label = Text(text, 15, Brushes.White, Math.Min(238, space - 40));
+            var drawing = new DrawingGroup();
+            using (var ink = drawing.Open()) {
+                ink.DrawRoundedRectangle(remove ? Coral : TagBrush, new Pen(Mist, 1),
+                    new Rect(0, 0, label.Width + 24, 34), 9, 9);
+                ink.DrawText(label, new Point(12, (34 - label.Height) / 2));
+            }
+            drawing.Freeze();
+            hints[key] = hint = (text, dpi, label.Width + 24, drawing);
+        }
+        double width = hint.Width;
         double gap = pager ? 54 : 12;
         double x = Math.Clamp(center.X - width / 2, 1, Math.Max(1, layout.Width - width - 1));
         double y = Math.Clamp(center.Y - 17, 1, Math.Max(1, layout.Height - 35));
@@ -53,8 +69,9 @@ public sealed partial class QuickDock
             DockEdge.Left => new Rect(panel.Right + 12, y, width, 34),
             _ => new Rect(panel.Left - width - 12, y, width, 34)
         };
-        dc.DrawRoundedRectangle(remove ? Coral : TagBrush, new Pen(Mist, 1), box, 9, 9);
-        dc.DrawText(label, new Point(box.Left + 12, box.Top + (box.Height - label.Height) / 2));
+        dc.PushTransform(new TranslateTransform(box.Left, box.Top));
+        dc.DrawDrawing(hint.Drawing);
+        dc.Pop();
     }
     void Empty(DrawingContext dc, Rect p)
     {

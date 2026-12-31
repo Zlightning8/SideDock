@@ -27,6 +27,8 @@ internal sealed class EdgeWindow : Window
     bool busy;
     internal bool Busy { get => busy || Dock.PreviewHover; set => busy = value; }
     double progress, from, target, started, insideAt, edgeAt = -1, holdUntil;
+    double releaseAt;
+    long releasedAtBytes;
     bool closed;
     readonly Dictionary<string, string?> folderNames = new(StringComparer.OrdinalIgnoreCase);
 
@@ -163,6 +165,7 @@ internal sealed class EdgeWindow : Window
         target = end;
         started = now;
         if (end == 1 && !IsVisible) {
+            releaseAt = 0;
             Opacity = 0;
             Show();
             Position();
@@ -180,7 +183,13 @@ internal sealed class EdgeWindow : Window
         if (!Busy && edge && now - edgeAt >= (Desktop.LeftDown ? 45 : 150) && target == 0)
             Reveal(480);
 
-        if (!IsVisible) return;
+        if (!IsVisible) {
+            if (releaseAt > 0 && now >= releaseAt && !Busy && !edge && !Folders.Visible) {
+                releaseAt = 0;
+                ReleaseIdleMemory();
+            }
+            return;
+        }
         if (Dock.PreviewHover && progress == 1) Folders.Preview();
         else if (Busy || Dock.IsInteracting || progress < 1 || target == 0) Folders.Dismiss();
         else if (Folders.Track(cursor, now, Desktop.Cancel)) insideAt = now;
@@ -197,8 +206,25 @@ internal sealed class EdgeWindow : Window
         if (t >= 1) progress = target;
         MoveSlide();
         Opacity = Math.Min(1, progress * 2);
-        if (target == 0 && t >= 1) Hide();
+        if (target == 0 && t >= 1) {
+            Hide();
+            releaseAt = now + 2000;
+        }
         if (t >= 1) timer.Interval = TimeSpan.FromMilliseconds(progress == 0 ? 50 : 35);
+    }
+
+    void ReleaseIdleMemory()
+    {
+        // A long animation can leave empty GC segments committed indefinitely when
+        // the hidden process stops allocating. Only compact after substantial churn.
+        const long threshold = 6 * 1024 * 1024;
+        long allocated = GC.GetTotalAllocatedBytes();
+        if (allocated - releasedAtBytes < threshold) return;
+        var info = GC.GetGCMemoryInfo();
+        long retained = info.HeapSizeBytes - info.FragmentedBytes;
+        if (Math.Max(GC.GetTotalMemory(false), info.TotalCommittedBytes) - retained < threshold) return;
+        releasedAtBytes = allocated;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     protected override void OnClosed(EventArgs e)

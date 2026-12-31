@@ -42,8 +42,8 @@ internal static partial class Program
         Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
-            if (args is ["--memory"]) {
-                MeasureDock();
+            if (args is ["--memory"] or ["--sweep"]) {
+                MeasureDock(args[0] == "--sweep");
                 return 0;
             }
             TestDockMenuDismissal();
@@ -343,6 +343,17 @@ internal static partial class Program
     }
     static void TestControl()
     {
+        var image = new DrawingImage();
+        var mutableMask = DockPaint.ShadowMask(image);
+        Check(!image.IsFrozen && !mutableMask.IsFrozen, "respect mutable host images");
+        image.Freeze();
+        var frozenMask = DockPaint.ShadowMask(image);
+        Check(frozenMask.IsFrozen && ReferenceEquals(frozenMask, DockPaint.ShadowMask(image)),
+            "share frozen shadow masks across frames");
+        var replacement = new DrawingImage();
+        replacement.Freeze();
+        Check(ReferenceEquals(DockPaint.ShadowMask(replacement).ImageSource, replacement),
+            "a replacement icon gets its own shadow");
         var data = new ObservableCollection<Entry>();
         var dock = new QuickDock { Items = data };
         var canvas = new Grid { Background = new LinearGradientBrush(Color.FromRgb(39, 74, 126), Color.FromRgb(107, 173, 183), 55) };

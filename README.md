@@ -186,6 +186,8 @@ The self-contained build leaves assemblies uncompressed so Windows can map them 
 
 To measure memory locally, add at least one shortcut, run `dotnet run --project tests -c Release -- --memory`, and keep the pointer away from the dock. The test reads the current shelf, writes test data to a temporary directory, and exercises hover, settings previews, and a test folder. It reports private working set, cumulative managed allocations, and WPF rendering callback intervals. To compare packaging options, publish the test project with the respective flags and run `SideDock.Tests.exe --memory`.
 
+With at least two visible items, switch to `--sweep` to simulate 60 seconds of pointer sweeps followed by three 10-second runs. Compare `privateWS` and `heap` on each `idle` line. The `allocated` counter includes allocations already collected. After two seconds fully hidden, the dock checks allocation and heap thresholds before asking the runtime to release unused memory. Reopening cancels the pending check.
+
 ## License
 
 SideDock and the [QuickDock WPF control](controls) are available under the [MIT License](LICENSE). You can use, modify and distribute them in personal or commercial projects. Keep the copyright and license notice with copies or substantial portions of the software.

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace SideDock.Tests;
 
@@ -30,11 +31,12 @@ internal static partial class Program
             ? data.PrivateWorkingSet / mb : double.NaN;
         Console.WriteLine($"{stage} MiB privateWS={resident:F1} WS={p.WorkingSet64/mb:F1} " +
             $"commit={p.PrivateMemorySize64/mb:F1} gcCommit={GC.GetGCMemoryInfo().TotalCommittedBytes/mb:F1} " +
-            $"allocated={GC.GetTotalAllocatedBytes()/mb:F1}");
+            $"allocated={GC.GetTotalAllocatedBytes()/mb:F1} heap={GC.GetTotalMemory(false)/mb:F1} " +
+            $"collections={GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} handles={p.HandleCount}");
     }
 
     // Opt-in. Read the current shelf, but direct writes to the test directory.
-    static void MeasureDock()
+    static void MeasureDock(bool sweep)
     {
         var source = new Library(Library.Home);
         if (!File.Exists(source.FileName)) throw new FileNotFoundException();
@@ -49,6 +51,10 @@ internal static partial class Program
         edge.Reveal(1000);
         Pump(700);
         Snapshot("shown");
+        if (sweep) {
+            Sweep(edge, shelf.Items.Count);
+            return;
+        }
         var gaps = new List<double>();
         var clock = Stopwatch.StartNew();
         double last = 0;
@@ -96,5 +102,48 @@ internal static partial class Program
         Pump(4500);
         Check(!edge.IsVisible, "Keep pointer away from the dock during measurement");
         Snapshot("hidden");
+    }
+
+    static void Sweep(EdgeWindow edge, int count)
+    {
+        var dock = edge.Dock;
+        var centers = Enumerable.Range(0, count).Select(dock.ItemCenter)
+            .Where(p => p.HasValue).Select(p => p!.Value).ToArray();
+        Check(centers.Length >= 2, "Need at least two visible shortcuts");
+        var clock = Stopwatch.StartNew();
+        int moves = 0;
+        var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
+        timer.Tick += (_, _) => {
+            double t = clock.Elapsed.TotalSeconds % 2;
+            double index = (centers.Length - 1) * Math.Min(t, 2 - t);
+            int i = Math.Min(centers.Length - 2, (int)index);
+            dock.UpdatePointer(centers[i] + (centers[i+1] - centers[i]) * (index - i));
+            moves++;
+        };
+        for (int round = 1; round <= 4; round++) {
+            if (round > 1) {
+                edge.Reveal();
+                Pump(500);
+                Check(edge.IsVisible, "Dock failed to reopen");
+            }
+            edge.Busy = true;
+            timer.Start();
+            try {
+                int samples = round == 1 ? 12 : 2;
+                for (int i = 0; i < samples; i++) {
+                    Pump(5000);
+                    Snapshot($"round={round} moving-{i+1} moves={moves}");
+                }
+            } finally {
+                timer.Stop();
+                dock.UpdatePointer(new Point(-100,-100));
+                edge.Busy = false;
+            }
+            Pump(1000);
+            Check(!edge.IsVisible, "Keep pointer away from the dock");
+            Snapshot($"round={round} hidden");
+            Pump(round == 1 ? 7000 : 3000);
+            Snapshot($"round={round} idle");
+        }
     }
 }

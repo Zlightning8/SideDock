@@ -158,6 +158,7 @@ public sealed partial class QuickDock : FrameworkElement
         layout.Width = finalSize.Width;
         layout.Height = finalSize.Height;
         layout.Arrange();
+        hints.Clear();
         captions.Clear();
         foreach (var cell in layout.Cells)
             if (cell.Captioned) captions[cell.Index] = CreateCaption(names[cell.Index]);

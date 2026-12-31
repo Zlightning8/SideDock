@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 
@@ -18,6 +19,18 @@ internal static class DockPaint
     internal static readonly Typeface Font = new(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal,
         FontWeights.SemiBold, FontStretches.Normal);
     internal static readonly Brush Glow = CreateGlow();
+    // A frozen mask can be reused by every frame without keeping retired images alive.
+    static readonly ConditionalWeakTable<ImageSource, ImageBrush> masks = new();
+
+    internal static ImageBrush ShadowMask(ImageSource icon)
+    {
+        if (!icon.IsFrozen) return new ImageBrush(icon);
+        return masks.GetValue(icon, static source => {
+            var mask = new ImageBrush(source);
+            mask.Freeze();
+            return mask;
+        });
+    }
 
     static Brush CreateGlow()
     {
@@ -31,7 +44,7 @@ internal static class DockPaint
         if (icon != null) {
             var shadow = box;
             shadow.Offset(-1, 3);
-            dc.PushOpacityMask(new ImageBrush(icon));
+            dc.PushOpacityMask(ShadowMask(icon));
             dc.DrawRectangle(Shade, null, shadow);
             dc.Pop();
             dc.DrawImage(icon, box);
