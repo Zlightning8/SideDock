@@ -188,6 +188,8 @@ To measure memory locally, add at least one shortcut, run `dotnet run --project 
 
 With at least two visible items, switch to `--sweep` to simulate 60 seconds of pointer sweeps followed by three 10-second runs. Compare `privateWS` and `heap` on each `idle` line. The `allocated` counter includes allocations already collected. After two seconds fully hidden, the dock checks allocation and heap thresholds before asking the runtime to release unused memory. Reopening cancels the pending check.
 
+Use `--cycles` to show the dock, hover over icons, and hide it 24 times. Every six rounds the probe waits three seconds and records private commit (`commit`), private working set (`privateWS`), and committed GC heap memory (`gcCommit`). It reports CPU time and WPF rendering callback intervals at the end. Run versions sequentially with the same icons, display, scaling, and packaging.
+
 ## License
 
 SideDock and the [QuickDock WPF control](controls) are available under the [MIT License](LICENSE). You can use, modify and distribute them in personal or commercial projects. Keep the copyright and license notice with copies or substantial portions of the software.

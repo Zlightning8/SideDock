@@ -156,6 +156,7 @@ internal sealed class Icons(Dispatcher dispatcher, Action refresh) : IDisposable
         var worker = new Thread(() => {
             foreach (var item in queue.GetConsumingEnumerable()) {
                 var icon = Shell.ReadIcon(item);
+                if (icon != null) DockPaint.ShadowBitmap(icon);
                 dispatcher.BeginInvoke(() => {
                     if (images.TryGetValue(item, out var current) && current == null) {
                         images[item] = icon;

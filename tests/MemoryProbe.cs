@@ -36,7 +36,7 @@ internal static partial class Program
     }
 
     // Opt-in. Read the current shelf, but direct writes to the test directory.
-    static void MeasureDock(bool sweep)
+    static void MeasureDock(string mode)
     {
         var source = new Library(Library.Home);
         if (!File.Exists(source.FileName)) throw new FileNotFoundException();
@@ -51,7 +51,11 @@ internal static partial class Program
         edge.Reveal(1000);
         Pump(700);
         Snapshot("shown");
-        if (sweep) {
+        if (mode == "--cycles") {
+            MeasureCycles(edge, shelf.Items.Count);
+            return;
+        }
+        if (mode == "--sweep") {
             Sweep(edge, shelf.Items.Count);
             return;
         }
@@ -102,6 +106,51 @@ internal static partial class Program
         Pump(4500);
         Check(!edge.IsVisible, "Keep pointer away from the dock during measurement");
         Snapshot("hidden");
+    }
+
+    // The same process must survive all rounds. Sample active rendering separately
+    // from the pauses so a hidden dock doesn't skew the callback intervals.
+    static void MeasureCycles(EdgeWindow edge, int count)
+    {
+        var dock = edge.Dock;
+        var points = Enumerable.Range(0, count).Select(dock.ItemCenter)
+            .Where(p => p.HasValue).Select(p => p!.Value).Take(12).ToArray();
+        Check(points.Length >= 2, "Need at least two visible shortcuts");
+        using var process = Process.GetCurrentProcess();
+        var cpu = process.TotalProcessorTime;
+        var gaps = new List<double>(4096);
+        var clock = Stopwatch.StartNew();
+        double last = 0;
+        void Frame(object? sender, EventArgs args)
+        {
+            double now = clock.Elapsed.TotalMilliseconds;
+            if (last > 0 && now - last > 1) gaps.Add(now - last);
+            last = now;
+        }
+        for (int round = 1; round <= 24; round++) {
+            last = 0;
+            CompositionTarget.Rendering += Frame;
+            try {
+                edge.Busy = true;
+                if (round > 1) { edge.Reveal(0); Pump(300); }
+                Check(edge.IsVisible, "Dock failed to reopen");
+                foreach (var point in points) { dock.UpdatePointer(point); Pump(38); }
+                dock.UpdatePointer(new Point(-100,-100));
+                edge.Busy = false;
+                for (int step = 0; step < 60 && edge.IsVisible; step++) Pump(25);
+                Check(!edge.IsVisible, "Keep pointer away from the dock");
+            } finally { CompositionTarget.Rendering -= Frame; }
+            Snapshot($"cycle={round}");
+            if (round % 6 == 0) {
+                Pump(3000);
+                Snapshot($"idle={round}");
+            }
+        }
+        gaps.Sort();
+        Check(gaps.Count > 0, "No WPF rendering callbacks");
+        Console.WriteLine($"frames={gaps.Count} p50={gaps[gaps.Count/2]:F2}ms " +
+            $"p95={gaps[gaps.Count*95/100]:F2}ms p99={gaps[gaps.Count*99/100]:F2}ms " +
+            $"cpu={(process.TotalProcessorTime-cpu).TotalSeconds:F2}s elapsed={clock.Elapsed.TotalSeconds:F1}s");
     }
 
     static void Sweep(EdgeWindow edge, int count)

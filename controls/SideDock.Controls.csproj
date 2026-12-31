@@ -6,6 +6,7 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SideDock" />
     <InternalsVisibleTo Include="SideDock.Tests" />
   </ItemGroup>
 </Project>

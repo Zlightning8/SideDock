@@ -42,8 +42,8 @@ internal static partial class Program
         Directory.CreateDirectory("artifacts");
         Directory.CreateDirectory(Temp);
         try {
-            if (args is ["--memory"] or ["--sweep"]) {
-                MeasureDock(args[0] == "--sweep");
+            if (args is ["--memory"] or ["--sweep"] or ["--cycles"]) {
+                MeasureDock(args[0]);
                 return 0;
             }
             TestDockMenuDismissal();
@@ -354,6 +354,22 @@ internal static partial class Program
         replacement.Freeze();
         Check(ReferenceEquals(DockPaint.ShadowMask(replacement).ImageSource, replacement),
             "a replacement icon gets its own shadow");
+        Check(DockPaint.ShadowBitmap(image) == null, "keep vector shadows on the mask path");
+        var dynamicIcon = new WriteableBitmap(16, 16, 96, 96, PixelFormats.Pbgra32, null);
+        Check(DockPaint.ShadowBitmap(dynamicIcon) == null && !dynamicIcon.IsFrozen,
+            "do not cache stale pixels from a mutable icon");
+        byte[] alpha = [0,0,0,0, 12,32,64,128, 255,255,255,255];
+        var bitmap = BitmapSource.Create(3, 1, 96, 96, PixelFormats.Pbgra32, null, alpha, 12);
+        bitmap.Freeze();
+        var shadow = DockPaint.ShadowBitmap(bitmap)!;
+        Check(shadow.IsFrozen && ReferenceEquals(shadow, DockPaint.ShadowBitmap(bitmap)),
+            "reuse a single frozen shadow across animated sizes");
+        var sample = new byte[12];
+        shadow.CopyPixels(sample, 12, 0);
+        Check(sample.SequenceEqual(new byte[] {0,0,0,0, 5,3,0,19, 10,5,1,38}),
+            "preserve transparent edges and premultiplied shadow tint");
+        bitmap.CopyPixels(sample, 12, 0);
+        Check(sample.SequenceEqual(alpha), "leave original icon pixels unchanged");
         var data = new ObservableCollection<Entry>();
         var dock = new QuickDock { Items = data };
         var canvas = new Grid { Background = new LinearGradientBrush(Color.FromRgb(39, 74, 126), Color.FromRgb(107, 173, 183), 55) };
